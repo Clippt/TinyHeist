@@ -33,6 +33,7 @@ Any connected controller can use the menus.
 - `scripts/ui/`: buttons and rows shared by every menu
 - `scripts/autoload/`: settings and the "what did players use last" helper
 - `assets/`: pictures, sounds, the font and the menu theme
+- `web/`: the browser version's page and build script
 - `tests/`: automatic checks
 
 ## Run the checks
@@ -50,6 +51,10 @@ Install the export templates (**Editor > Manage Export Templates**), then:
 mkdir -p build/windows
 godot --headless --path . --export-release Windows build/windows/TinyHeist.exe
 ```
+
+## Make a browser version
+
+With the web export template installed, run `web/build.sh`. It writes a page to `build/web/`, which has to be opened from a web server, not straight from the folder. `web/index.html` is the start page around the game. Quit is hidden in the browser.
 
 ## Font
 

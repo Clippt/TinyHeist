@@ -25,6 +25,8 @@ func _ready() -> void:
 	quit_requested.connect(get_tree().quit)
 	_giant.stirred.connect(_thieves.freeze)
 	_giant.settled.connect(_thieves.carry_on)
+	# A web page can't close itself, so there is nothing to quit in the browser.
+	_quit.visible = not OS.has_feature("web")
 	_settings_panel.hide()
 	_notice.modulate.a = 0.0
 	_play.grab_focus()

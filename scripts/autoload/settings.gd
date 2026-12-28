@@ -39,7 +39,9 @@ func load_from_disk() -> void:
 	# A missing or damaged file simply leaves the defaults in place.
 	if file.load(path) == OK:
 		volume = int(file.get_value(SECTION, "volume", volume))
-		fullscreen = bool(file.get_value(SECTION, "fullscreen", fullscreen))
+		# Browsers only allow full screen right after a click or button press.
+		if not OS.has_feature("web"):
+			fullscreen = bool(file.get_value(SECTION, "fullscreen", fullscreen))
 	else:
 		_apply_volume()
 	_loading = false
