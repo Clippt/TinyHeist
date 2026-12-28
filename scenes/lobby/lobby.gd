@@ -1,5 +1,5 @@
 extends Control
-## The lobby: every player joins with their own controller, gets ready, and the heist starts.
+## The lobby: every player joins with their own controller, picks a thief and gets ready.
 
 ## Emitted when the countdown ends. Players then holds who plays with what.
 signal heist_started
@@ -8,6 +8,10 @@ signal left_for_home
 const TITLE := "Who's in?"
 const COUNTDOWN := 3
 
+## How far a stick must go to change the thief, and come back before it can again.
+const STICK_PUSHED := 0.6
+const STICK_RELEASED := 0.3
+
 ## Seconds between the numbers of the countdown.
 @export var count_time := 0.9
 
@@ -15,6 +19,10 @@ var counting := false
 
 var _count := 0
 var _wait := 0.0
+## How many players the countdown started with.
+var _counted_players := 0
+## Controllers whose stick is still pushed sideways.
+var _pushed := {}
 
 @onready var _title: Label = %Title
 @onready var _hints: HintBar = %Hints
@@ -28,6 +36,8 @@ func _ready() -> void:
 	%Back.pressed.connect(_go_home)
 	Players.changed.connect(_refresh)
 	InputDevice.changed.connect(_refresh)
+	for card: PlayerCard in _cards:
+		card.arrow_clicked.connect(_change_thief_at.bind(card.place))
 	Players.clear()
 
 
@@ -47,6 +57,9 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventJoypadMotion:
+		_on_stick_moved(event)
+		return
 	if not event.is_pressed() or event.is_echo():
 		return
 	if event is InputEventJoypadButton:
@@ -57,12 +70,24 @@ func _unhandled_input(event: InputEvent) -> void:
 				_back(event.device)
 			JOY_BUTTON_START:
 				_press_start(event.device)
+			JOY_BUTTON_DPAD_LEFT:
+				_change_thief(event.device, -1)
+			JOY_BUTTON_DPAD_RIGHT:
+				_change_thief(event.device, 1)
 	elif event is InputEventKey:
 		match event.keycode:
 			KEY_SPACE:
 				_press(Players.KEYBOARD_SPACE)
 			KEY_ENTER, KEY_KP_ENTER:
 				_press(Players.KEYBOARD_ENTER)
+			KEY_A:
+				_change_thief(Players.KEYBOARD_SPACE, -1)
+			KEY_D:
+				_change_thief(Players.KEYBOARD_SPACE, 1)
+			KEY_LEFT:
+				_change_thief(_arrow_keys_player(), -1)
+			KEY_RIGHT:
+				_change_thief(_arrow_keys_player(), 1)
 			KEY_ESCAPE:
 				_back(_last_keyboard_player())
 
@@ -82,6 +107,39 @@ func _press(device: int) -> void:
 		%ReadySound.play()
 	else:
 		_press_start(device)
+
+
+func _on_stick_moved(event: InputEventJoypadMotion) -> void:
+	if event.axis != JOY_AXIS_LEFT_X:
+		return
+	if absf(event.axis_value) < STICK_RELEASED:
+		_pushed.erase(event.device)
+	elif absf(event.axis_value) > STICK_PUSHED and not _pushed.has(event.device):
+		_pushed[event.device] = true
+		_change_thief(event.device, int(signf(event.axis_value)))
+
+
+func _change_thief(device: int, step: int) -> void:
+	var place := Players.place_of(device)
+	if place != -1:
+		_change_thief_at(step, place)
+
+
+func _change_thief_at(step: int, place: int) -> void:
+	# Ready means the choice is made. B undoes it.
+	if counting or Players.is_ready_at(place):
+		return
+	if Players.change_thief(place, step):
+		%MoveSound.play()
+	else:
+		_notice.say("The other thieves are taken")
+
+
+## Left and right belong to the Enter player, or to the Space player when alone on the keyboard.
+func _arrow_keys_player() -> int:
+	if Players.place_of(Players.KEYBOARD_ENTER) != -1:
+		return Players.KEYBOARD_ENTER
+	return Players.KEYBOARD_SPACE
 
 
 ## B: undo one step. Countdown, then ready, then joined, then back to the home screen.
@@ -107,10 +165,11 @@ func _press_start(device: int) -> void:
 	if Players.can_start():
 		counting = true
 		_count = COUNTDOWN
+		_counted_players = Players.count()
 		_show_count()
 		_refresh()
-	elif Players.count() < Players.FEWEST_TO_START:
-		_notice.say("A heist needs at least 2 thieves")
+	elif Players.count() == 1:
+		_notice.say("Get ready first")
 	else:
 		_notice.say("Not everyone is ready yet")
 
@@ -135,21 +194,22 @@ func _stop_countdown() -> void:
 
 func _refresh() -> void:
 	# Someone left or lost their controller during the countdown.
-	if counting and not Players.can_start():
+	if counting and (not Players.can_start() or Players.count() < _counted_players):
 		_stop_countdown()
 	for card: PlayerCard in _cards:
 		card.refresh()
+	%Back.visible = not InputDevice.has_controller()
 	var pad := InputDevice.shows_controller()
-	var select := "A" if pad else "Space"
-	var back := "B" if pad else "Esc"
+	var select := InputDevice.button_name("A") if pad else "Space"
+	var back := InputDevice.button_name("B") if pad else "Esc"
 	if counting:
 		_hints.hints = [[back, "Wait, not yet!"]]
 	elif Players.can_start():
 		_hints.hints = [["Menu" if pad else select, "Start the heist"], [back, "Not ready"]]
 	elif pad:
-		_hints.hints = [["A", "Join / ready"], ["B", "Leave"], ["Menu", "Start with 2 or more"]]
+		_hints.hints = [[select, "Join / ready"], ["Arrows", "Change thief"], [back, "Leave"], ["Menu", "Start when ready"]]
 	else:
-		_hints.hints = [["Space", "Player 1"], ["Enter", "Player 2"], ["Esc", "Leave"]]
+		_hints.hints = [["Space", "Player 1"], ["Enter", "Player 2"], ["Arrows", "Change thief"], ["Esc", "Leave"]]
 
 
 func _last_keyboard_player() -> int:

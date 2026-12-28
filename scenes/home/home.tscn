@@ -50,6 +50,14 @@ fill = 1
 fill_from = Vector2(0.5, 0.5)
 fill_to = Vector2(1, 0.5)
 
+[sub_resource type="StyleBoxFlat" id="tab_on"]
+bg_color = Color(1, 0.788, 0.235, 1)
+corner_radius_top_left = 54
+corner_radius_top_right = 54
+corner_radius_bottom_right = 54
+corner_radius_bottom_left = 54
+corner_detail = 16
+
 [sub_resource type="StyleBoxFlat" id="guide_panel"]
 bg_color = Color(0.106, 0.122, 0.267, 0.97)
 border_width_left = 6
@@ -348,15 +356,46 @@ theme_override_styles/hover = SubResource("back")
 theme_override_styles/pressed = SubResource("back")
 text = "Back"
 
+[node name="XboxTab" type="Button" parent="SettingsPanel/ControllerGuide"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 1330.0
+offset_top = 88.0
+offset_right = 1500.0
+offset_bottom = 172.0
+focus_mode = 0
+theme_override_font_sizes/font_size = 38
+theme_override_styles/normal = SubResource("back")
+theme_override_styles/hover = SubResource("back")
+theme_override_styles/pressed = SubResource("tab_on")
+theme_override_styles/hover_pressed = SubResource("tab_on")
+toggle_mode = true
+text = "Xbox"
+
+[node name="PlayStationTab" type="Button" parent="SettingsPanel/ControllerGuide"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 1512.0
+offset_top = 88.0
+offset_right = 1800.0
+offset_bottom = 172.0
+focus_mode = 0
+theme_override_font_sizes/font_size = 38
+theme_override_styles/normal = SubResource("back")
+theme_override_styles/hover = SubResource("back")
+theme_override_styles/pressed = SubResource("tab_on")
+theme_override_styles/hover_pressed = SubResource("tab_on")
+toggle_mode = true
+text = "PlayStation"
+
 [node name="Tip" type="Label" parent="SettingsPanel/ControllerGuide"]
+unique_name_in_owner = true
 layout_mode = 0
 offset_left = 160.0
 offset_top = 846.0
 offset_right = 1760.0
 offset_bottom = 930.0
 theme_override_font_sizes/font_size = 30
-text = "Press any button to test your controller. On PlayStation, A is Cross and B is Circle.
-Keyboard in the menus: arrow keys to move, Space or Enter to select, Esc to go back."
 horizontal_alignment = 1
 
 [node name="GuideHints" type="Control" parent="SettingsPanel/ControllerGuide"]

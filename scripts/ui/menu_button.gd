@@ -20,7 +20,7 @@ func _ready() -> void:
 func _draw() -> void:
 	if not has_focus() or InputDevice.kind == InputDevice.Kind.MOUSE:
 		return
-	var what := "A" if InputDevice.kind == InputDevice.Kind.CONTROLLER else "Space"
+	var what := InputDevice.button_name("A") if InputDevice.kind == InputDevice.Kind.CONTROLLER else "Space"
 	Paint.button(self, Vector2(size.x - 28 - Paint.button_width(what), size.y / 2), what)
 
 

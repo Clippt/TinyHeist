@@ -33,6 +33,7 @@ func _run() -> void:
 	await _test_controller_moves_through_menu()
 	await _test_play_and_quit()
 	await _test_settings_with_controller()
+	_test_playstation()
 	await _test_settings_are_saved()
 	await _test_keyboard()
 	await _test_mouse()
@@ -110,9 +111,31 @@ func _test_guide(panel: Control) -> void:
 	for button: JoyButton in [JOY_BUTTON_A, JOY_BUTTON_START, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_X]:
 		await _pad(button)
 	_check(guide.visible and guide._pressed.has(JOY_BUTTON_X), "buttons can be tested without leaving")
+	_check(not guide._playstation, "the guide starts with the controller in use")
+	await _pad(JOY_BUTTON_RIGHT_SHOULDER)
+	_check(guide._playstation and _home.get_node("%PlayStationTab").button_pressed, "R1 shows PlayStation")
+	await _pad(JOY_BUTTON_X)
+	_check(guide._playstation, "a picked picture stays")
+	await _pad(JOY_BUTTON_LEFT_SHOULDER)
+	_check(not guide._playstation, "L1 shows Xbox")
+	await _key(KEY_RIGHT)
+	_check(guide._playstation, "arrow keys switch too")
+	_check(_home.get_node("%GuideBack").visible, "Back shows without a controller")
+	await _pad(JOY_BUTTON_X)
+	_check(not _home.get_node("%GuideBack").visible, "Back hides with a controller")
 	await _pad(JOY_BUTTON_B)
 	_check(not guide.visible and panel.visible, "B goes back to Settings, not further")
 	_check(_focused() == "GuideButton", "the guide button is selected again")
+
+
+func _test_playstation() -> void:
+	for words: String in ["PS5 Controller", "DualSense Wireless Controller", "Wireless Controller",
+			"Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 09cc)", "Sony DualShock 4"]:
+		_check(_input_device.is_playstation_name(words), words + " is PlayStation")
+	for words: String in ["Xbox Wireless Controller", "Xbox Series Controller", "Nintendo Switch Pro Controller", ""]:
+		_check(not _input_device.is_playstation_name(words), words + " is not PlayStation")
+	_input_device._playstation[1] = true
+	_check(_input_device.button_name("A", 1) == "Cross" and _input_device.button_name("A", 0) == "A", "each controller shows its own buttons")
 
 
 func _test_settings_are_saved() -> void:

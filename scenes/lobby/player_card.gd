@@ -2,6 +2,9 @@ class_name PlayerCard
 extends Control
 ## One of the four places in the lobby: the thief, who holds it, and if they are ready.
 
+## The player clicked an arrow: -1 for the previous thief, 1 for the next.
+signal arrow_clicked(step: int)
+
 const BREATH_FRAMES := 8
 const BREATH_TIME := 3.2
 const HOP_START := 8
@@ -11,8 +14,12 @@ const HOP_TIME := 0.8
 const HOP_PAUSE := 1.3
 const CHANGE_TIME := 0.14
 
+const ARROW_Y := 440.0
+const ARROW_RADIUS := 30.0
+
 @export_range(0, 3) var place := 0
 
+var _thief := 0
 var _joined := false
 var _is_ready := false
 var _breath := 0.0
@@ -28,7 +35,8 @@ var _light: Tween
 
 func _ready() -> void:
 	pivot_offset = size / 2
-	_portrait.texture = Thieves.PORTRAITS[place]
+	_thief = Players.thief_at(place)
+	_portrait.texture = Thieves.PORTRAITS[_thief]
 	_breath = place * 0.23
 	_front.draw.connect(_draw_front)
 	_joined = Players.has_joined(place)
@@ -46,6 +54,11 @@ func refresh() -> void:
 			_light.kill()
 		_light = create_tween()
 		_light.tween_method(_set_empty, 1.0 if _joined else 0.0, 0.0 if _joined else 1.0, 0.2)
+		if _joined:
+			_bounce()
+	if Players.thief_at(place) != _thief:
+		_thief = Players.thief_at(place)
+		_portrait.texture = Thieves.PORTRAITS[_thief]
 		if _joined:
 			_bounce()
 	if ready_now != _is_ready:
@@ -91,7 +104,7 @@ func _bounce() -> void:
 
 func _draw() -> void:
 	var box := StyleBoxFlat.new()
-	box.bg_color = Thieves.COLORS[place] if _joined else Palette.INK_LIGHT
+	box.bg_color = Thieves.COLORS[_thief] if _joined else Palette.INK_LIGHT
 	box.set_corner_radius_all(44)
 	box.corner_detail = 16
 	box.shadow_color = Color(0.04, 0.05, 0.13, 0.4)
@@ -104,17 +117,43 @@ func _draw_front() -> void:
 	if not _joined:
 		_draw_invitation()
 		return
-	var dark := Thieves.DARK_COLORS[place]
-	var on_card := Thieves.TEXT_COLORS[place]
+	var dark := Thieves.DARK_COLORS[_thief]
+	var on_card := Thieves.TEXT_COLORS[_thief]
 	Paint.pill(_front, Rect2(26, 26, 96, 56), Color.WHITE)
 	Paint.text(_front, Rect2(26, 26, 96, 56), "P%d" % (place + 1), 40, dark)
-	Paint.text(_front, Rect2(0, 514, size.x, 90), Thieves.NAMES[place], 68, on_card)
+	Paint.text(_front, Rect2(0, 514, size.x, 90), Thieves.NAMES[_thief], 68, on_card)
 	if _is_ready:
 		var pill := Rect2(size.x / 2 - 120, 606, 240, 66)
 		Paint.pill(_front, pill, Color.WHITE)
 		Paint.text(_front, pill, "Ready!", 44, dark)
 	else:
 		_draw_button_line(639, _join_button(Players.device_at(place)), "Ready up", 42, 26, on_card)
+		_draw_arrow(-1, dark)
+		_draw_arrow(1, dark)
+
+
+## An arrow beside the thief. It shows A or D when two people share the keyboard.
+func _draw_arrow(step: int, color: Color) -> void:
+	var at := _arrow_center(step)
+	_front.draw_circle(at, ARROW_RADIUS, Color.WHITE, true, -1, true)
+	if Players.device_at(place) == Players.KEYBOARD_SPACE and Players.place_of(Players.KEYBOARD_ENTER) != -1:
+		var box := Rect2(at - Vector2.ONE * ARROW_RADIUS, Vector2.ONE * ARROW_RADIUS * 2)
+		Paint.text(_front, box, "A" if step < 0 else "D", 36, color)
+	else:
+		Paint.arrow(_front, at, step, 13, color)
+
+
+func _arrow_center(step: int) -> Vector2:
+	return Vector2(size.x / 2 + step * (size.x / 2 - 52), ARROW_Y)
+
+
+func _gui_input(event: InputEvent) -> void:
+	if not _joined or _is_ready:
+		return
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		for step: int in [-1, 1]:
+			if event.position.distance_to(_arrow_center(step)) < ARROW_RADIUS + 12:
+				arrow_clicked.emit(step)
 
 
 func _draw_invitation() -> void:
@@ -143,13 +182,13 @@ static func _join_button(device: int) -> String:
 			return "Space"
 		Players.KEYBOARD_ENTER:
 			return "Enter"
-	return "A"
+	return InputDevice.button_name("A", device)
 
 
 ## The button a new player can press here, or nothing when the keyboard is full.
 static func _free_button() -> String:
 	if InputDevice.shows_controller():
-		return "A"
+		return InputDevice.button_name("A")
 	if Players.place_of(Players.KEYBOARD_SPACE) == -1:
 		return "Space"
 	if Players.place_of(Players.KEYBOARD_ENTER) == -1:

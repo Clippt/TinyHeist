@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Tiny Heist"
-config/description="A co-op party game for 2 to 4 tiny thieves on one screen."
+config/description="A co-op party game for 1 to 4 tiny thieves on one screen."
 run/main_scene="res://scenes/home/home.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 boot_splash/bg_color=Color(0.106, 0.122, 0.267, 1)

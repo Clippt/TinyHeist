@@ -1,6 +1,6 @@
 # Tiny Heist
 
-A co-op party game for 2 to 4 players on one screen, with a controller each. Tiny thieves steal loot from a sleeping giant's house and slip out through a mouse hole.
+A co-op party game for 1 to 4 players on one screen, with a controller each. Tiny thieves steal loot from a sleeping giant's house and slip out through a mouse hole.
 
 Made with [Godot 4.8](https://godotengine.org/download) in GDScript.
 
@@ -8,7 +8,7 @@ Made with [Godot 4.8](https://godotengine.org/download) in GDScript.
 
 - The home screen: Play, Settings and Quit. The giant breathes and sometimes stirs, and the thieves freeze when it does.
 - Settings: volume and full screen, remembered between games, and a controller guide that lights up the buttons you press.
-- The lobby: Play opens it. Up to four players join, get ready and start together. After the countdown it shows a short note, because the first heist isn't built yet.
+- The lobby: Play opens it. One to four players join, choose a thief, get ready and start together. After the countdown it shows a short note, because the first heist isn't built yet.
 
 ## Open it
 
@@ -27,7 +27,9 @@ Made with [Godot 4.8](https://godotengine.org/download) in GDScript.
 
 Any connected controller can use the menus.
 
-In the lobby, press A to join, A again when you're ready, and Menu to start once everyone is ready. B undoes the last step. Without controllers, two people can share the keyboard: one uses Space, the other Enter.
+In the lobby, press A to join, left or right to change your thief, and A again when you're ready, and Menu to start once everyone is ready. B undoes the last step. Without controllers, two people can share the keyboard: one uses Space with A and D, the other Enter with the arrow keys.
+
+PlayStation controllers work the same way: Cross is A, Circle is B and Options is Menu. The menus show the symbols of the controller you use. **Settings > Controller guide** has a picture of both kinds and how to connect them by Bluetooth.
 
 ## Folders
 

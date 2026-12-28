@@ -1,5 +1,5 @@
 class_name Thieves
-## The four thieves, in the order of the player places.
+## The four thieves. Players.thief_at() says which one a player has.
 
 const NAMES: Array[String] = ["Pip", "Bolt", "Mochi", "Fern"]
 const COLORS: Array[Color] = [Color("ff5a4e"), Color("3fa9f5"), Color("ffc93c"), Color("57cc78")]

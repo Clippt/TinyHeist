@@ -8,3 +8,9 @@ const GOLD := Color("ffc93c")
 const GREEN := Color("57cc78")
 const RED := Color("f0443a")
 const INK_PALE := Color("4a5190")
+const SYMBOLS := {
+	"Cross": Color("8fbcff"),
+	"Circle": Color("ff7b7b"),
+	"Square": Color("ff9ce3"),
+	"Triangle": Color("5fe3b4"),
+}

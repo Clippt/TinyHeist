@@ -28,6 +28,7 @@ func _run() -> void:
 	await _test_leaving_keeps_places()
 	await _test_unplugged_controller()
 	await _test_four_players_and_a_fifth()
+	await _test_changing_thief()
 	await _test_keyboard_players()
 	await _test_back_goes_home()
 
@@ -50,6 +51,7 @@ func _test_play_opens_lobby() -> void:
 func _test_joining() -> void:
 	await _pad(2, JOY_BUTTON_A)
 	_check(_players.device_at(0) == 2, "the first to press A gets the first place")
+	_check(not _lobby.get_node("%Back").visible, "Back hides with a controller")
 	await _pad(0, JOY_BUTTON_A)
 	_check(_players.device_at(1) == 0, "the second gets the second place")
 	await _pad(3, JOY_BUTTON_START)
@@ -92,8 +94,15 @@ func _test_leaving_keeps_places() -> void:
 	_check(_players.device_at(0) == 1, "a new player takes the free place")
 	await _pad(1, JOY_BUTTON_A)
 	await _pad(0, JOY_BUTTON_B)
+	await _pad(0, JOY_BUTTON_B)
+	_seen.clear()
 	await _pad(1, JOY_BUTTON_START)
-	_check(not _lobby.counting, "one player alone can't start")
+	_check(_lobby.counting, "one player alone can start")
+	await create_timer(0.6).timeout
+	_check(_seen == ["heist"], "the heist starts for one player")
+	await _pad(1, JOY_BUTTON_START)
+	_check(not _lobby.counting, "one player alone has to be ready first")
+	await _pad(1, JOY_BUTTON_A)
 
 
 func _test_unplugged_controller() -> void:
@@ -105,7 +114,7 @@ func _test_unplugged_controller() -> void:
 	Input.joy_connection_changed.emit(1, false)
 	await _frames(2)
 	_check(not _players.has_joined(0), "an unplugged controller leaves")
-	_check(not _lobby.counting, "unplugging stops the countdown")
+	_check(not _lobby.counting, "unplugging stops the countdown, even if the others could go on")
 	_lobby.count_time = 0.1
 
 
@@ -119,12 +128,69 @@ func _test_four_players_and_a_fifth() -> void:
 	_check(_players.can_start(), "four ready players can start")
 
 
+func _test_changing_thief() -> void:
+	_players.clear()
+	await _pad(0, JOY_BUTTON_A)
+	await _pad(0, JOY_BUTTON_DPAD_RIGHT)
+	_check(_players.thief_at(0) == 1, "right picks the next thief")
+	await _pad(1, JOY_BUTTON_A)
+	_check(_players.thief_at(1) == 0, "the next player gets a different thief")
+	await _pad(0, JOY_BUTTON_DPAD_LEFT)
+	_check(_players.thief_at(0) == 3, "left skips a thief someone else has")
+	for amount: float in [0.7, 0.9, 1.0, 0.0]:
+		await _stick(0, amount)
+	_check(_players.thief_at(0) == 1, "one push of the stick moves one thief")
+	await _pad(0, JOY_BUTTON_A)
+	await _pad(0, JOY_BUTTON_DPAD_RIGHT)
+	_check(_players.thief_at(0) == 1, "a ready player can't change by accident")
+	await _pad(2, JOY_BUTTON_A)
+	await _pad(3, JOY_BUTTON_A)
+	var thieves := [0, 1, 2, 3].map(_players.thief_at)
+	thieves.sort()
+	_check(thieves == [0, 1, 2, 3], "all four players look different")
+	_check(not _players.change_thief(1, 1), "nothing to change to when all are taken")
+
+	_players.clear()
+	await _key(KEY_SPACE)
+	await _key(KEY_RIGHT)
+	_check(_players.thief_at(0) == 1, "arrow keys work for a player alone on the keyboard")
+	await _key(KEY_ENTER)
+	await _key(KEY_RIGHT)
+	_check(_players.thief_at(0) == 1 and _players.thief_at(1) == 2, "then they belong to the Enter player")
+	await _key(KEY_D)
+	_check(_players.thief_at(0) == 3, "A and D change the Space player")
+	var card: Control = _lobby.get_node("%Cards").get_child(1)
+	await _click(card.global_position + card._arrow_center(-1))
+	_check(_players.thief_at(1) == 1, "clicking an arrow works too")
+
+
+func _click(at: Vector2) -> void:
+	for pressed: bool in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = pressed
+		event.position = at
+		event.global_position = at
+		root.push_input(event, true)
+		await _frames(2)
+
+
+func _stick(device: int, amount: float) -> void:
+	var event := InputEventJoypadMotion.new()
+	event.device = device
+	event.axis = JOY_AXIS_LEFT_X
+	event.axis_value = amount
+	Input.parse_input_event(event)
+	await _frames(2)
+
+
 func _test_keyboard_players() -> void:
 	_seen.clear()
 	_players.clear()
 	await _key(KEY_SPACE)
 	await _key(KEY_ENTER)
 	_check(_players.count() == 2, "Space and Enter are two players")
+	_check(_lobby.get_node("%Back").visible, "Back shows without a controller")
 	await _key(KEY_ESCAPE)
 	_check(_players.count() == 1 and _players.has_joined(0), "Esc removes the last keyboard player")
 	await _key(KEY_ENTER)
