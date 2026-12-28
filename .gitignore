@@ -1,0 +1,8 @@
+# Godot
+.godot/
+/build/
+*.tmp
+
+# Windows and macOS
+Thumbs.db
+.DS_Store
