@@ -1,7 +1,9 @@
 extends Control
-## Volume and full screen. Changes apply and save straight away.
+## Volume, full screen and the controller guide. Changes apply and save straight away.
 
 signal closed
+signal guide_opened
+signal guide_closed
 
 @onready var _volume: OptionRow = %Volume
 @onready var _fullscreen: OptionRow = %Fullscreen
@@ -12,6 +14,8 @@ func _ready() -> void:
 	_volume.value_changed.connect(func(value: int) -> void: Settings.volume = value)
 	_fullscreen.value_changed.connect(func(value: int) -> void: Settings.fullscreen = value == 1)
 	%Back.pressed.connect(close)
+	%GuideButton.pressed.connect(_open_guide)
+	%ControllerGuide.closed.connect(_on_guide_closed)
 	# F11 also switches full screen, so keep the rows up to date.
 	Settings.changed.connect(_refresh)
 
@@ -26,6 +30,18 @@ func open() -> void:
 	_refresh()
 	show()
 	_volume.grab_focus()
+
+
+func _open_guide() -> void:
+	guide_opened.emit()
+	$Center.hide()
+	%ControllerGuide.open()
+
+
+func _on_guide_closed() -> void:
+	guide_closed.emit()
+	$Center.show()
+	%GuideButton.grab_focus()
 
 
 func close() -> void:

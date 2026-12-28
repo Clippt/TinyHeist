@@ -1,4 +1,4 @@
-extends TextureRect
+extends Sprite2D
 ## The giant breathing in its chair. Now and then it half opens its eyes, then dozes off again.
 
 signal stirred
@@ -69,7 +69,6 @@ func _show_stir(amount: float) -> void:
 func _show(first: int, amount: float) -> void:
 	var at := clampf(amount, 0.0, 1.0) * (FRAMES - 1)
 	var frame := mini(int(at), FRAMES - 2)
-	var shader := material as ShaderMaterial
-	shader.set_shader_parameter("frame_a", float(first + frame))
-	shader.set_shader_parameter("frame_b", float(first + frame + 1))
-	shader.set_shader_parameter("blend", at - frame)
+	set_instance_shader_parameter("frame_a", float(first + frame))
+	set_instance_shader_parameter("frame_b", float(first + frame + 1))
+	set_instance_shader_parameter("blend", at - frame)

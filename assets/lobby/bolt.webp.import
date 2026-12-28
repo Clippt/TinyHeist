@@ -2,23 +2,23 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cubjucba01kvi"
-path="res://.godot/imported/thief_bolt.png-e8d8598cbabf33c00ad68ab994d94329.ctex"
+uid="uid://cfw64eifmtmty"
+path="res://.godot/imported/bolt.webp-8ea15bce3818cfbe4488ebee0dcaee05.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/home/thief_bolt.png"
-dest_files=["res://.godot/imported/thief_bolt.png-e8d8598cbabf33c00ad68ab994d94329.ctex"]
+source_file="res://assets/lobby/bolt.webp"
+dest_files=["res://.godot/imported/bolt.webp-8ea15bce3818cfbe4488ebee0dcaee05.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

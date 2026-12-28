@@ -26,6 +26,8 @@ func _run() -> void:
 	root.add_child(_home)
 	# The real button would close the test, so only listen for it.
 	_home.quit_requested.disconnect(quit)
+	for connection in _home.play_requested.get_connections():
+		_home.play_requested.disconnect(connection.callable)
 	await _frames(2)
 
 	await _test_controller_moves_through_menu()
@@ -90,12 +92,27 @@ func _test_settings_with_controller() -> void:
 	await _pad(JOY_BUTTON_A)
 	_check(not _settings.fullscreen, "A turns full screen off")
 	await _pad(JOY_BUTTON_DPAD_DOWN)
+	_check(_focused() == "GuideButton", "down selects Controller guide")
+	await _test_guide(panel)
+	await _pad(JOY_BUTTON_DPAD_DOWN)
 	_check(_focused() == "Back", "down selects Back")
 	await _pad(JOY_BUTTON_A)
 	_check(not panel.visible and _focused() == "Settings", "Back returns to the menu")
 	await _pad(JOY_BUTTON_A)
 	await _pad(JOY_BUTTON_B)
 	_check(not panel.visible and _focused() == "Settings", "B also goes back")
+
+
+func _test_guide(panel: Control) -> void:
+	var guide: Control = _home.get_node("%ControllerGuide")
+	await _pad(JOY_BUTTON_A)
+	_check(guide.visible, "A opens the controller guide")
+	for button: JoyButton in [JOY_BUTTON_A, JOY_BUTTON_START, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_X]:
+		await _pad(button)
+	_check(guide.visible and guide._pressed.has(JOY_BUTTON_X), "buttons can be tested without leaving")
+	await _pad(JOY_BUTTON_B)
+	_check(not guide.visible and panel.visible, "B goes back to Settings, not further")
+	_check(_focused() == "GuideButton", "the guide button is selected again")
 
 
 func _test_settings_are_saved() -> void:
@@ -147,14 +164,17 @@ func _test_thieves_freeze_when_giant_stirs() -> void:
 	await _frames(5)
 	_check(pip.position.x > before, "thieves walk")
 	giant.stir()
+	await create_timer(thieves.freeze_time + 0.1).timeout
 	before = pip.position.x
 	await _frames(5)
-	_check(pip.position.x == before and pip.frame == 16, "thieves freeze when the giant stirs")
+	_check(pip.position.x == before, "thieves stand still when the giant stirs")
+	_check(pip.get_instance_shader_parameter("frame_b") == 64.0, "thieves look scared")
+	_check(pip.get_instance_shader_parameter("blend") == 1.0, "the scared pose is fully shown")
 	await giant.settled
-	await _frames(5)
+	await _frames(10)
 	_check(pip.position.x > before, "thieves walk on when it settles")
-	pip.position.x = 2079.9
-	await _frames(5)
+	pip.position.x = 2079.99
+	await create_timer(0.6).timeout
 	_check(pip.position.x < 0, "a thief who leaves comes back on the left")
 
 

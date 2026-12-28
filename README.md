@@ -7,8 +7,8 @@ Made with [Godot 4.8](https://godotengine.org/download) in GDScript.
 ## What works now
 
 - The home screen: Play, Settings and Quit. The giant breathes and sometimes stirs, and the thieves freeze when it does.
-- Settings: volume and full screen, remembered between games.
-- Play shows a short note for now. The join screen comes next.
+- Settings: volume and full screen, remembered between games, and a controller guide that lights up the buttons you press.
+- The lobby: Play opens it. Up to four players join, get ready and start together. After the countdown it shows a short note, because the first heist isn't built yet.
 
 ## Open it
 
@@ -27,11 +27,15 @@ Made with [Godot 4.8](https://godotengine.org/download) in GDScript.
 
 Any connected controller can use the menus.
 
+In the lobby, press A to join, A again when you're ready, and Menu to start once everyone is ready. B undoes the last step. Without controllers, two people can share the keyboard: one uses Space, the other Enter.
+
 ## Folders
 
 - `scenes/home/`: the home screen and its scripts
+- `scenes/lobby/`: the lobby and its player cards
+- `scenes/ui/`: the message that pops up at the top
 - `scripts/ui/`: buttons and rows shared by every menu
-- `scripts/autoload/`: settings and the "what did players use last" helper
+- `scripts/autoload/`: settings, who is playing, screen changes and the "what did players use last" helper
 - `assets/`: pictures, sounds, the font and the menu theme
 - `web/`: the browser version's page and build script
 - `tests/`: automatic checks
@@ -41,6 +45,7 @@ Any connected controller can use the menus.
 ```
 godot --headless --path . --import
 godot --headless --path . -s tests/test_home.gd
+godot --headless --path . -s tests/test_lobby.gd
 ```
 
 ## Make a Windows version

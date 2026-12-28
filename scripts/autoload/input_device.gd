@@ -34,3 +34,10 @@ func _use(new_kind: Kind) -> void:
 		return
 	kind = new_kind
 	changed.emit()
+
+
+## True when a menu should show controller buttons rather than keys.
+func shows_controller() -> bool:
+	if kind == Kind.MOUSE:
+		return not Input.get_connected_joypads().is_empty()
+	return kind == Kind.CONTROLLER

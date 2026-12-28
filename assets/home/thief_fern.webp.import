@@ -2,23 +2,23 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c6hk4ur0srhw5"
-path="res://.godot/imported/thief_pip.png-8df195bc89acaa3155b7699ae53ab336.ctex"
+uid="uid://d04us6hoqrre0"
+path="res://.godot/imported/thief_fern.webp-ac2b57e5a3bc9f40706c74b4335beddf.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/home/thief_pip.png"
-dest_files=["res://.godot/imported/thief_pip.png-8df195bc89acaa3155b7699ae53ab336.ctex"]
+source_file="res://assets/home/thief_fern.webp"
+dest_files=["res://.godot/imported/thief_fern.webp-ac2b57e5a3bc9f40706c74b4335beddf.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
