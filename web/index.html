@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Tiny Heist</title>
-<meta name="claude:search" content="Playable browser prototype of Tiny Heist, a co-op party game where tiny thieves sneak past a sleeping giant. For now it has the home screen, settings with a controller guide, and a lobby where one to four players join, choose a thief and get ready, used with a controller, keyboard or mouse. Colourful cartoon living room at night, made with Godot.">
+<meta name="claude:search" content="Playable browser prototype of Tiny Heist, a co-op party game where tiny thieves sneak past a sleeping giant. It has the home screen, a lobby for one to four players, and the first heist in the living room: sneak, carry loot together and escape the giant. Played with a controller or keyboard. Colourful cartoon living room at night, made with Godot.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 :root { color-scheme: dark; --ink: #1b1f44; --cream: #fff6e0; --gold: #ffc93c; }
@@ -27,7 +27,7 @@ p { margin: 0; max-width: 34em; text-shadow: 0 2px 6px #0d1030; }
   <img src="logo.png" alt="Tiny Heist" width="760" height="450">
   <button id="start" disabled>Loading…</button>
   <div id="bar"><div id="fill"></div></div>
-  <p id="help">Controller: D-pad or stick to move, A to select, B to go back.<br>Keyboard: arrow keys, Space, Esc. The mouse works too.</p>
+  <p id="help">Controller: D-pad or stick to move, A to select, B to go back.<br>In the heist: push the stick a little to sneak, fully to run, and hold A to grab.<br>Keyboard: W, A, S, D to run, Shift to sneak, hold Space to grab, Esc to pause.</p>
 </div>
 <script src="game.js"></script>
 <script>
