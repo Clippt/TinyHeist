@@ -31,6 +31,8 @@ In the lobby, press A to join, left or right to change your thief, and A again w
 
 PlayStation controllers work the same way: Cross is A, Circle is B and Options is Menu. The menus show the symbols of the controller you use. **Settings > Controller guide** has a picture of both kinds and how to connect them by Bluetooth.
 
+Two players can pick the same thief. The clothes take the player's colour: red, blue, yellow or green.
+
 ## Folders
 
 - `scenes/home/`: the home screen and its scripts

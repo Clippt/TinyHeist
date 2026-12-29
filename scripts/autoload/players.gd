@@ -1,8 +1,8 @@
 extends Node
 ## Who is playing, and with which controller. The heist reads this when it starts.
 ##
-## A player keeps their place when someone else leaves. Every place holds a different
-## thief, so two players never look the same.
+## A player keeps their place, and so their colour, when someone else leaves.
+## Two players can pick the same thief.
 
 signal changed
 
@@ -14,7 +14,7 @@ const KEYBOARD_SPACE := -2
 const KEYBOARD_ENTER := -3
 
 var _devices := PackedInt32Array([NOBODY, NOBODY, NOBODY, NOBODY])
-## The thief in each place, as an index into Thieves. Empty places hold the free thieves.
+## The thief of each player, as an index into Thieves.
 var _thieves := PackedInt32Array([0, 1, 2, 3])
 var _ready_places := PackedByteArray([0, 0, 0, 0])
 
@@ -58,6 +58,7 @@ func join(device: int) -> int:
 	var place := _devices.find(NOBODY)
 	if place == -1 or place_of(device) != -1:
 		return -1
+	_thieves[place] = _unused_thief(place)
 	_devices[place] = device
 	changed.emit()
 	return place
@@ -74,18 +75,20 @@ func set_ready(place: int, ready_now: bool) -> void:
 	changed.emit()
 
 
-## Switches to the next free thief, or the previous one when [param step] is -1.
-## Returns false when the other players have all the others.
-func change_thief(place: int, step: int) -> bool:
-	for i in range(1, PLACES):
-		var wanted := posmod(_thieves[place] + i * step, PLACES)
-		var other := _thieves.find(wanted)
-		if not has_joined(other):
-			_thieves[other] = _thieves[place]
-			_thieves[place] = wanted
-			changed.emit()
-			return true
-	return false
+## Switches to the next thief, or the previous one when [param step] is -1.
+func change_thief(place: int, step: int) -> void:
+	_thieves[place] = posmod(_thieves[place] + step, Thieves.NAMES.size())
+	changed.emit()
+
+
+## The thief that fits this place's colour, or the next one nobody has picked yet.
+func _unused_thief(place: int) -> int:
+	var used := range(PLACES).filter(has_joined).map(thief_at)
+	for i in PLACES:
+		var thief := (place + i) % PLACES
+		if not thief in used:
+			return thief
+	return place
 
 
 func clear_ready() -> void:
@@ -95,7 +98,6 @@ func clear_ready() -> void:
 
 func clear() -> void:
 	_devices.fill(NOBODY)
-	_thieves = PackedInt32Array([0, 1, 2, 3])
 	clear_ready()
 
 

@@ -63,7 +63,7 @@ unique_name_in_owner = true
 anchors_preset = 0
 mouse_filter = 2
 
-[node name="Pip" type="Control" parent="Cards"]
+[node name="Place1" type="Control" parent="Cards"]
 layout_mode = 0
 offset_left = 82.0
 offset_top = 200.0
@@ -72,7 +72,7 @@ offset_bottom = 890.0
 script = ExtResource("card")
 place = 0
 
-[node name="Portrait" type="Sprite2D" parent="Cards/Pip"]
+[node name="Portrait" type="Sprite2D" parent="Cards/Place1"]
 material = SubResource("portrait")
 position = Vector2(10, 10)
 scale = Vector2(1.0025, 1)
@@ -80,7 +80,7 @@ centered = false
 hframes = 8
 vframes = 7
 
-[node name="Front" type="Control" parent="Cards/Pip"]
+[node name="Front" type="Control" parent="Cards/Place1"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -89,7 +89,7 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="Bolt" type="Control" parent="Cards"]
+[node name="Place2" type="Control" parent="Cards"]
 layout_mode = 0
 offset_left = 527.0
 offset_top = 200.0
@@ -98,7 +98,7 @@ offset_bottom = 890.0
 script = ExtResource("card")
 place = 1
 
-[node name="Portrait" type="Sprite2D" parent="Cards/Bolt"]
+[node name="Portrait" type="Sprite2D" parent="Cards/Place2"]
 material = SubResource("portrait")
 position = Vector2(10, 10)
 scale = Vector2(1.0025, 1)
@@ -106,7 +106,7 @@ centered = false
 hframes = 8
 vframes = 7
 
-[node name="Front" type="Control" parent="Cards/Bolt"]
+[node name="Front" type="Control" parent="Cards/Place2"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -115,7 +115,7 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="Mochi" type="Control" parent="Cards"]
+[node name="Place3" type="Control" parent="Cards"]
 layout_mode = 0
 offset_left = 972.0
 offset_top = 200.0
@@ -124,7 +124,7 @@ offset_bottom = 890.0
 script = ExtResource("card")
 place = 2
 
-[node name="Portrait" type="Sprite2D" parent="Cards/Mochi"]
+[node name="Portrait" type="Sprite2D" parent="Cards/Place3"]
 material = SubResource("portrait")
 position = Vector2(10, 10)
 scale = Vector2(1.0025, 1)
@@ -132,7 +132,7 @@ centered = false
 hframes = 8
 vframes = 7
 
-[node name="Front" type="Control" parent="Cards/Mochi"]
+[node name="Front" type="Control" parent="Cards/Place3"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -141,7 +141,7 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="Fern" type="Control" parent="Cards"]
+[node name="Place4" type="Control" parent="Cards"]
 layout_mode = 0
 offset_left = 1417.0
 offset_top = 200.0
@@ -150,7 +150,7 @@ offset_bottom = 890.0
 script = ExtResource("card")
 place = 3
 
-[node name="Portrait" type="Sprite2D" parent="Cards/Fern"]
+[node name="Portrait" type="Sprite2D" parent="Cards/Place4"]
 material = SubResource("portrait")
 position = Vector2(10, 10)
 scale = Vector2(1.0025, 1)
@@ -158,7 +158,7 @@ centered = false
 hframes = 8
 vframes = 7
 
-[node name="Front" type="Control" parent="Cards/Fern"]
+[node name="Front" type="Control" parent="Cards/Place4"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0

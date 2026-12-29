@@ -1,6 +1,7 @@
 class_name PlayerCard
 extends Control
-## One of the four places in the lobby: the thief, who holds it, and if they are ready.
+## One of the four places in the lobby. Empty until someone joins, then it shows
+## their thief in the player's colour, and if they are ready.
 
 ## The player clicked an arrow: -1 for the previous thief, 1 for the next.
 signal arrow_clicked(step: int)
@@ -27,7 +28,6 @@ var _hop := 0.0
 ## 0 while standing, 1 with the arms up.
 var _arms_up := 0.0
 var _pop: Tween
-var _light: Tween
 
 @onready var _portrait: Sprite2D = $Portrait
 @onready var _front: Control = $Front
@@ -35,30 +35,20 @@ var _light: Tween
 
 func _ready() -> void:
 	pivot_offset = size / 2
-	_thief = Players.thief_at(place)
-	_portrait.texture = Thieves.PORTRAITS[_thief]
 	_breath = place * 0.23
 	_front.draw.connect(_draw_front)
 	_joined = Players.has_joined(place)
 	_is_ready = Players.is_ready_at(place)
-	_set_empty(0.0 if _joined else 1.0)
+	_show_thief()
 	InputDevice.changed.connect(_front.queue_redraw)
 
 
 func refresh() -> void:
 	var joined_now := Players.has_joined(place)
 	var ready_now := Players.is_ready_at(place)
-	if joined_now != _joined:
+	if joined_now != _joined or Players.thief_at(place) != _thief:
 		_joined = joined_now
-		if _light:
-			_light.kill()
-		_light = create_tween()
-		_light.tween_method(_set_empty, 1.0 if _joined else 0.0, 0.0 if _joined else 1.0, 0.2)
-		if _joined:
-			_bounce()
-	if Players.thief_at(place) != _thief:
-		_thief = Players.thief_at(place)
-		_portrait.texture = Thieves.PORTRAITS[_thief]
+		_show_thief()
 		if _joined:
 			_bounce()
 	if ready_now != _is_ready:
@@ -66,6 +56,13 @@ func refresh() -> void:
 		_hop = 0.0
 	queue_redraw()
 	_front.queue_redraw()
+
+
+func _show_thief() -> void:
+	_thief = Players.thief_at(place)
+	_portrait.visible = _joined
+	_portrait.texture = Thieves.PORTRAITS[_thief]
+	_portrait.set_instance_shader_parameter("recolor", Thieves.recolor(_thief, place))
 
 
 func _process(delta: float) -> void:
@@ -90,10 +87,6 @@ func _show(frame_a: int, frame_b: int, blend: float) -> void:
 	_portrait.set_instance_shader_parameter("blend", blend)
 
 
-func _set_empty(amount: float) -> void:
-	_portrait.set_instance_shader_parameter("empty", amount)
-
-
 func _bounce() -> void:
 	if _pop:
 		_pop.kill()
@@ -104,7 +97,7 @@ func _bounce() -> void:
 
 func _draw() -> void:
 	var box := StyleBoxFlat.new()
-	box.bg_color = Thieves.COLORS[_thief] if _joined else Palette.INK_LIGHT
+	box.bg_color = Thieves.COLORS[place] if _joined else Palette.INK_LIGHT
 	box.set_corner_radius_all(44)
 	box.corner_detail = 16
 	box.shadow_color = Color(0.04, 0.05, 0.13, 0.4)
@@ -117,8 +110,8 @@ func _draw_front() -> void:
 	if not _joined:
 		_draw_invitation()
 		return
-	var dark := Thieves.DARK_COLORS[_thief]
-	var on_card := Thieves.TEXT_COLORS[_thief]
+	var dark := Thieves.DARK_COLORS[place]
+	var on_card := Thieves.TEXT_COLORS[place]
 	Paint.pill(_front, Rect2(26, 26, 96, 56), Color.WHITE)
 	Paint.text(_front, Rect2(26, 26, 96, 56), "P%d" % (place + 1), 40, dark)
 	Paint.text(_front, Rect2(0, 514, size.x, 90), Thieves.NAMES[_thief], 68, on_card)
@@ -157,15 +150,16 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _draw_invitation() -> void:
+	Paint.text(_front, Rect2(0, 130, size.x, 220), "P%d" % (place + 1), 150, Palette.INK_PALE)
 	var button := _free_button()
 	if not button:
-		Paint.text(_front, Rect2(0, 545, size.x, 110), "Free place", 52, Palette.CREAM)
+		Paint.text(_front, Rect2(0, 380, size.x, 110), "Free place", 52, Palette.CREAM)
 		return
 	var width := Paint.text_width("Press", 56) + 18 + Paint.button_width(button, 32)
 	var left := (size.x - width) / 2
-	Paint.text(_front, Rect2(left, 540, width, 80), "Press", 56, Palette.CREAM, HORIZONTAL_ALIGNMENT_LEFT)
-	Paint.button(_front, Vector2(left + width - Paint.button_width(button, 32), 582), button, 32)
-	Paint.text(_front, Rect2(0, 606, size.x, 70), "to join", 52, Palette.CREAM)
+	Paint.text(_front, Rect2(left, 370, width, 80), "Press", 56, Palette.CREAM, HORIZONTAL_ALIGNMENT_LEFT)
+	Paint.button(_front, Vector2(left + width - Paint.button_width(button, 32), 412), button, 32)
+	Paint.text(_front, Rect2(0, 440, size.x, 70), "to join", 52, Palette.CREAM)
 
 
 func _draw_button_line(y: float, button: String, words: String, font_size: int, radius: float, color: Color) -> void:

@@ -129,10 +129,8 @@ func _change_thief_at(step: int, place: int) -> void:
 	# Ready means the choice is made. B undoes it.
 	if counting or Players.is_ready_at(place):
 		return
-	if Players.change_thief(place, step):
-		%MoveSound.play()
-	else:
-		_notice.say("The other thieves are taken")
+	Players.change_thief(place, step)
+	%MoveSound.play()
 
 
 ## Left and right belong to the Enter player, or to the Space player when alone on the keyboard.
