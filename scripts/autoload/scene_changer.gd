@@ -10,6 +10,8 @@ var _cover := ColorRect.new()
 
 func _ready() -> void:
 	layer = 100
+	# Also works from the pause menu.
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	_cover.color = Color(Palette.INK, 0.0)
 	_cover.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -28,6 +30,7 @@ func go_to(path: String) -> void:
 		push_error("Could not open %s: %s" % [path, error_string(error)])
 	else:
 		await get_tree().scene_changed
+		get_tree().paused = false
 	get_tree().root.gui_disable_input = false
 	busy = false
 	await _fade_to(0.0)

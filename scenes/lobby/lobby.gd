@@ -57,6 +57,9 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# Nobody joins or leaves while the screen changes.
+	if SceneChanger.busy:
+		return
 	if event is InputEventJoypadMotion:
 		_on_stick_moved(event)
 		return
@@ -217,7 +220,6 @@ func _last_keyboard_player() -> int:
 	return Players.NOBODY
 
 
-## Until the first room exists, say so and let everyone get ready again.
 func _on_heist_started() -> void:
-	_notice.say("The first heist comes next!")
 	Players.clear_ready()
+	SceneChanger.go_to("res://scenes/heist/heist.tscn")

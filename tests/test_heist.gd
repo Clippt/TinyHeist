@@ -1,0 +1,531 @@
+extends SceneTree
+## Plays the heist with pretend players.
+## Run: godot --headless --path . -s tests/test_heist.gd
+
+const STEP := 1.0 / 60.0
+const SCENE := "res://scenes/heist/heist.tscn"
+
+var _failures := 0
+var _checks := 0
+var _heist: Node
+var _players: Node
+
+
+# These use the autoloads, so they can only be loaded once the game runs.
+var _giant: GDScript
+var _thief: GDScript
+var _input: GDScript
+var _loot_script: GDScript
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	_players = root.get_node("Players")
+	_giant = load("res://scripts/heist/heist_giant.gd")
+	_thief = load("res://scripts/heist/heist_thief.gd")
+	_input = load("res://scripts/heist/heist_input.gd")
+	_loot_script = load("res://scripts/heist/heist_loot.gd")
+	for test: Callable in [
+		_test_lobby_opens_heist, _test_controllers, _test_keyboard, _test_walking_and_noise, _test_furniture, _test_hiding,
+		_test_coin, _test_watch_needs_two, _test_phone, _test_drop_is_loud, _test_vase, _test_loose_boards, _test_giant_wakes_and_sleeps,
+		_test_hunt_and_escape, _test_caught_and_freed, _test_distract, _test_all_caught, _test_leaving,
+		_test_solo, _test_solo_shakes_free, _test_time_up_and_result, _test_all_stolen, _test_pause, _test_controller_lost,
+	]:
+		await test.call()
+	print("%d checks, %d failed" % [_checks, _failures])
+	quit(1 if _failures > 0 else 0)
+
+
+func _test_lobby_opens_heist() -> void:
+	change_scene_to_file("res://scenes/lobby/lobby.tscn")
+	await scene_changed
+	await process_frame
+	current_scene.count_time = 0.05
+	for button in [JOY_BUTTON_A, JOY_BUTTON_A, JOY_BUTTON_START]:
+		await _pad(0, button)
+	await create_timer(1.5).timeout
+	_check(_is_heist(), "the lobby opens the heist")
+	_check(current_scene.thieves.size() == 1, "with the players who joined")
+
+
+func _test_controllers() -> void:
+	await _start([2, 0])
+	_push(2, 0.4, 0.0)
+	_push(0, 0.0, -1.0)
+	await process_frame
+	_check(_input.stick(2).is_equal_approx(Vector2(0.4, 0)), "a controller's stick is read")
+	_check(_input.stick(0).is_equal_approx(Vector2(0, 1)), "up on the stick is away from the camera")
+	_check(_heist.thieves[0].device == 2 and _heist.thieves[1].device == 0, "each controller has its own thief")
+	_push(0, 0.05, 0.1)
+	await process_frame
+	_check(_input.stick(0) == Vector2.ZERO, "a worn stick that doesn't rest at zero does nothing")
+	_heist.set_process(true)
+	var before = _heist.thieves[0].at.x
+	_push(2, 1.0, 0.0)
+	await create_timer(0.3).timeout
+	_check(_heist.thieves[0].at.x > before + 0.3, "the thief walks where the stick points")
+	_push(2, 0.0, 0.0)
+	_push(0, 0.0, 0.0)
+
+
+func _test_keyboard() -> void:
+	await _start([-2])
+	_key(KEY_D, true)
+	await process_frame
+	_check(_input.stick(-2, true).is_equal_approx(Vector2.RIGHT), "D runs right")
+	_key(KEY_SHIFT, true, KEY_LOCATION_LEFT)
+	await process_frame
+	_check(is_equal_approx(_input.stick(-2, true).length(), HeistRules.SNEAK_STICK), "Shift sneaks")
+	_key(KEY_D, false)
+	_key(KEY_RIGHT, true)
+	await process_frame
+	_check(_input.stick(-2, true).x > 0.5, "arrows work too when alone on the keyboard")
+	_check(_input.stick(-2) == Vector2.ZERO and _input.stick(-3).is_equal_approx(Vector2.RIGHT), "with two, arrows belong to the Enter player, and so does the right Shift")
+	_key(KEY_RIGHT, false)
+	_key(KEY_SHIFT, false, KEY_LOCATION_LEFT)
+	_key(KEY_ENTER, true)
+	await process_frame
+	_check(_input.grab(-3) and not _input.grab(-2), "Enter grabs for the Enter player only")
+	_key(KEY_ENTER, false)
+
+
+func _test_walking_and_noise() -> void:
+	await _start([0, 1])
+	var thief = _put(0, Vector2(-8, -3))
+	thief.stick = Vector2(HeistRules.SNEAK_STICK, 0)
+	_play(2.0)
+	_check(absf(thief.at.x + 8 - 2 * HeistRules.SNEAK_SPEED) < 0.4, "sneaking goes at its own speed")
+	_check(_heist.noise == 0.0, "sneaking makes no noise")
+	thief = _put(0, Vector2(-8, -3))
+	thief.stick = Vector2(1, 0)
+	_play(2.0)
+	_check(thief.at.x > 3.5, "running is much faster")
+	_check(_heist.noise > 0.05, "running makes noise")
+	var loud = _heist.noise
+	thief.stick = Vector2.ZERO
+	_play(3.0)
+	_check(_heist.noise < loud, "it gets quiet again")
+
+
+func _test_furniture() -> void:
+	await _start([0, 1])
+	var room = _heist.room
+	var fine := true
+	for i in 4000:
+		var at := Vector2(randf_range(-25, 25), randf_range(-12, 20))
+		for j in 4:
+			at = room.push_out(at, _thief.RADIUS)
+		for box in room.boxes:
+			fine = fine and at.distance_to(at.clamp(box.position, box.end)) > _thief.RADIUS - 0.05
+		fine = fine and at.y >= HeistFloor.FRONT and (at.y <= HeistFloor.WALL or absf(at.x - HeistFloor.HOLE.x) < HeistFloor.HOLE_WIDTH)
+	_check(fine, "nobody can stand in furniture or leave the room")
+	var thief = _put(0, Vector2(4, -1.5))
+	thief.stick = Vector2(1, -0.1).normalized()
+	_play(1.6)
+	_check(thief.at.x < 10.8 and _heist.noise > HeistRules.NOISE_BUMP * 0.5, "running into the blocks stops you and makes noise")
+	for goal: Vector2 in [Vector2(-13, 10), Vector2(-14, -4), Vector2(1, 11), Vector2(11, -5), Vector2(14.5, 8)]:
+		var path = room.path(HeistFloor.CHAIR_FRONT, goal)
+		_check(not path.is_empty() and path[-1].distance_to(goal) < 2.6, "the giant can get to %s" % goal)
+
+
+func _test_hiding() -> void:
+	await _start([0, 1])
+	var room = _heist.room
+	var chair := HeistFloor.CHAIR_FRONT + Vector2(0, 1.2)
+	_check(room.can_see(chair, Vector2(0, -2)), "the giant sees the middle of the rug")
+	_check(not room.can_see(chair, Vector2(-4, 7)), "it doesn't see under the table")
+	_check(not room.can_see(chair, Vector2(-12.3, -3.3)), "it doesn't see behind the ball")
+	_check(not room.can_see(chair, Vector2(12.0, -5.2)), "it doesn't see behind the blocks")
+	_check(not room.can_see(chair, Vector2(-13, 14.5)), "it doesn't see into the mouse hole")
+
+
+func _test_coin() -> void:
+	await _start([0, 1])
+	var coin = _loot("coin")
+	var thief = _put(0, coin.at + Vector2(0.6, 0))
+	thief.grabbing = true
+	_play(0.1)
+	_check(thief.loot == coin, "holding the button picks up a coin")
+	thief.stick = Vector2(1, 0)
+	_play(0.5)
+	_check(coin.at.distance_to(thief.at) < 0.7, "the coin comes along")
+	thief.grabbing = false
+	thief.stick = Vector2.ZERO
+	_play(0.1)
+	_check(thief.loot == null and not coin.stolen, "letting go drops it")
+	thief.grabbing = true
+	_play(0.1)
+	_put(0, HeistFloor.HOLE - Vector2(0, 2.5))
+	thief.stick = Vector2(0, 1)
+	_play(1.0)
+	_check(coin.stolen and _heist.score == 10 and _heist.stolen.coin == 1, "at the mouse hole it counts")
+
+
+func _test_watch_needs_two() -> void:
+	await _start([0, 1])
+	var watch = _loot("watch")
+	var start = watch.at
+	var a = _put(0, start - Vector2(1.4, 0))
+	a.grabbing = true
+	a.stick = Vector2(0, -1)
+	_play(1.0)
+	_check(a.loot == watch and watch.at.distance_to(start) < 0.05, "one thief can't move a watch")
+	var b = _put(1, start + Vector2(1.4, 0))
+	b.grabbing = true
+	b.stick = Vector2(0, -1)
+	_play(1.0)
+	_check(watch.is_lifted() and watch.at.y < start.y - 1.5, "two can")
+	_check(absf(a.at.distance_to(b.at) - 2.6) < 0.3, "one on each side")
+	var here = watch.at
+	b.stick = Vector2(0, 1)
+	_play(1.0)
+	_check(watch.at.distance_to(here) < 0.8, "pulling apart gets nowhere")
+	watch.at = HeistFloor.HOLE - Vector2(0, 5)
+	a.stick = Vector2(0, 1)
+	_play(1.8)
+	_check(watch.stolen and _heist.score == 200, "a watch is worth 200")
+	_check(a.loot == null and b.loot == null, "both have free hands again")
+
+
+func _test_phone() -> void:
+	await _start([0, 1, 2, 3])
+	var phone = _loot("phone")
+	_check(phone.needs() == 4, "four players carry the phone with four")
+	for i in 4:
+		_put(i, phone.at + _loot_script.PLACES.phone[i]).grabbing = true
+		_heist.thieves[i].stick = Vector2(-1, 0)
+	var start = phone.at
+	_play(1.0)
+	_check(phone.hands() == 4 and phone.at.x < start.x - 1.5, "all four move it")
+	# All the way home, around the table.
+	for goal: Vector2 in [Vector2(-10, -1), Vector2(-11.5, 7), Vector2(-13, 13)]:
+		for i in 900:
+			if phone.stolen or phone.at.distance_to(goal) < 0.4:
+				break
+			for thief in _heist.thieves:
+				thief.stick = (goal - phone.at).normalized()
+			_heist.tick(STEP)
+	_check(phone.stolen and _heist.score == 500, "it fits through the room to the mouse hole")
+	await _start([0, 1, 2])
+	_check(_loot("phone").needs() == 3 and _loot("watch").needs() == 2, "with three players, three carry it")
+
+
+func _test_drop_is_loud() -> void:
+	await _start([0, 1])
+	var watch = _loot("watch")
+	for i in 2:
+		_put(i, watch.at + _loot_script.PLACES.watch[i]).grabbing = true
+	_play(0.3)
+	_check(_heist.noise == 0.0, "lifting is quiet")
+	_heist.thieves[0].grabbing = false
+	_play(0.05)
+	_check(_heist.noise > 0.1, "dropping big loot is loud")
+
+
+func _test_vase() -> void:
+	await _start([0, 1])
+	var thief = _put(0, Vector2(1.2, -1))
+	thief.stick = Vector2(0, HeistRules.SNEAK_STICK)
+	_play(2.5)
+	_check(_heist.room.has_vase, "sneaking against the vase is safe")
+	thief = _put(0, Vector2(1.2, -1))
+	thief.stick = Vector2(0, 1)
+	_play(1.2)
+	_check(not _heist.room.has_vase and _heist.noise > 0.7, "running into it breaks it, very loudly")
+
+
+func _test_loose_boards() -> void:
+	await _start([0, 1])
+	var thief = _put(0, HeistFloor.BOARDS[1] - Vector2(0, 2))
+	thief.stick = Vector2(0, HeistRules.SNEAK_STICK)
+	_play(1.0)
+	var loud: float = _heist.noise
+	_check(loud > 0.05, "a loose board creaks, even when sneaking")
+	thief.stick = Vector2.ZERO
+	_play(0.3)
+	_check(_heist.noise <= loud, "but only once for each step on it")
+	var free := true
+	for at in _heist.COINS + _heist.WATCHES + _heist.STARTS:
+		free = free and HeistFloor.board_at(at) == -1 and _heist.room.push_out(at, 0.3).distance_to(at) < 0.01
+	_check(free, "nothing starts on a board or inside furniture")
+
+
+func _test_giant_wakes_and_sleeps() -> void:
+	await _start([0, 1])
+	_put(0, Vector2(-4, 7))
+	_put(1, Vector2(-5, 7))
+	_heist.make_noise(5.0, Vector2.ZERO)
+	_check(_heist.giant.state == _giant.State.WAKING, "a full noise bar wakes the giant")
+	_play(HeistRules.WAKE_TIME + 1.0)
+	_check(_heist.giant.state == _giant.State.LOOKING, "then it looks around")
+	_play(HeistRules.LOOK_TIME)
+	_check(not _heist.giant.is_awake(), "it sees nobody under the table and falls asleep")
+	_check(_heist.noise == 0.0, "the noise bar starts again from empty")
+
+
+func _test_hunt_and_escape() -> void:
+	await _start([0, 1])
+	var thief = _put(0, Vector2(2, -3))
+	_put(1, Vector2(-4, 7))
+	_heist.make_noise(5.0, Vector2.ZERO)
+	_play(HeistRules.WAKE_TIME + 5.0)
+	_check(_heist.giant.is_hunting() and _heist.giant.target == thief and thief.hunted, "it hunts the thief it sees")
+	_put(0, Vector2(-3, 7))
+	var waited := 0.0
+	while _heist.giant.is_hunting() and waited < 15.0:
+		_play(0.1)
+		waited += 0.1
+	_check(waited < 9.0, "out of sight, it gives up (%.1f s)" % waited)
+	_check(not thief.hunted, "nobody is hunted any more")
+	_play(14.0)
+	_check(not _heist.giant.is_awake() and _heist.giant.at.is_equal_approx(HeistFloor.CHAIR), "it goes back to its chair and sleeps")
+
+
+func _test_caught_and_freed() -> void:
+	await _start([0, 1])
+	var thief = _put(0, Vector2(2, -3))
+	var friend = _put(1, Vector2(-4, 7))
+	_heist.make_noise(5.0, Vector2.ZERO)
+	_check(_wait_for(func() -> bool: return thief.state == _thief.State.TRAPPED, 20.0), "standing still gets you caught")
+	_check(thief.glass.visible, "under a glass")
+	var at = thief.at
+	thief.stick = Vector2.RIGHT
+	_play(0.5)
+	_check(thief.at == at, "the glass holds you")
+	_check(_wait_for(func() -> bool: return not _heist.giant.is_awake(), 25.0), "the giant goes back to sleep")
+	_put(1, thief.at + Vector2(1.6, 0))
+	friend.grabbing = true
+	_play(HeistRules.FREE_TIME * 0.5)
+	_check(thief.state == _thief.State.TRAPPED and thief.freedom > 0.3, "freeing takes a moment")
+	_play(HeistRules.FREE_TIME * 0.6)
+	_check(thief.state == _thief.State.FREE, "a friend can lift the glass")
+	# Caught while carrying: the loot stays behind.
+	await _start([0, 1])
+	thief = _heist.thieves[0]
+	var coin = _loot("coin")
+	_put(0, coin.at).grabbing = true
+	_play(0.1)
+	_heist._catch(thief)
+	_check(thief.loot == null and not coin.stolen, "you drop your loot when caught")
+
+
+func _test_distract() -> void:
+	await _start([0, 1])
+	var a = _put(0, Vector2(2, -3))
+	var b = _put(1, Vector2(-4, 7))
+	_heist.make_noise(5.0, Vector2.ZERO)
+	_check(_wait_for(func() -> bool: return _heist.giant.state == _giant.State.HUNTING, 20.0), "the hunt starts")
+	a.safe_time = 0.0
+	_play(0.6)
+	var giant = _heist.giant
+	giant._switch_wait = 0.0
+	_put(1, giant.at + Vector2(-3, 0))
+	b.stick = Vector2(-1, 0)
+	_play(0.4)
+	_check(giant.target == b and b.hunted and not a.hunted, "running close to the giant draws it away")
+
+
+func _test_all_caught() -> void:
+	await _start([0, 1])
+	_heist._catch(_heist.thieves[0])
+	_check(not _heist.over, "one caught is not the end")
+	_heist._catch(_heist.thieves[1])
+	_check(_heist.over, "everyone caught ends the round")
+
+
+func _test_leaving() -> void:
+	await _start([0, 1])
+	var a = _put(0, HeistFloor.HOLE + Vector2(0, 0.5))
+	_put(1, HeistFloor.HOLE - Vector2(0, 3))
+	_press(a)
+	_play(1.5)
+	_check(not _heist.over, "nobody leaves while someone is still in the room")
+	a.grabbing = false
+	_put(1, HeistFloor.HOLE + Vector2(0, 1.5))
+	_play(2.0)
+	_check(_heist.can_leave() and not _heist.over, "hiding in the hole doesn't end the round")
+	_press(a)
+	_play(HeistRules.LEAVE_TIME + 0.1)
+	_check(_heist.over, "holding the button there does")
+
+
+func _test_solo() -> void:
+	await _start([0])
+	var watch = _loot("watch")
+	var start = watch.at
+	var thief = _put(0, start - Vector2(1.3, 0))
+	thief.grabbing = true
+	thief.stick = Vector2(-1, 0)
+	_play(1.0)
+	_check(watch.at.x < start.x - 1.0, "alone you can move a watch")
+	_check(watch.at.x > start.x - HeistRules.LOOT.watch.speed, "but slower")
+	_check(_loot("phone").needs() == 1, "and the phone")
+
+
+func _test_solo_shakes_free() -> void:
+	await _start([0])
+	var thief = _put(0, Vector2(2, -3))
+	_heist._catch(thief)
+	_check(not _heist.over, "alone, being caught is not the end")
+	_play(3.0)
+	_check(thief.state == _thief.State.TRAPPED, "waiting doesn't help")
+	var waited := 0.0
+	while thief.state == _thief.State.TRAPPED and waited < 10.0:
+		thief.stick = Vector2(1 if fmod(waited, 0.4) < 0.2 else -1, 0)
+		_heist.tick(STEP)
+		waited += STEP
+	_check(waited > 1.5 and waited < 4.5, "shaking left and right does (%.1f s)" % waited)
+
+
+func _test_time_up_and_result() -> void:
+	await _start([0, 1])
+	_heist._steal(_loot("watch"))
+	_heist.time_left = 0.05
+	_play(0.1)
+	_check(_heist.over, "the round ends when time is up")
+	await create_timer(2.6).timeout
+	var result = _heist.get_node("%Result")
+	_check(result.visible and _heist.get_node("%Outcome").text == "Time ran out", "the result shows")
+	_check(_heist.get_node("%Again").has_focus(), "with Play again selected")
+	await _pad(0, JOY_BUTTON_A)
+	await create_timer(1.2).timeout
+	_check(_is_heist() and current_scene != _heist and current_scene.score == 0, "Play again starts a new round")
+	_check(current_scene.thieves.size() == 2, "with the same players")
+
+
+func _test_all_stolen() -> void:
+	await _start([0, 1])
+	for thing in _heist.loot:
+		_heist._steal(thing)
+	_check(_heist.over and _heist.score == 900 + 10 * _heist.stolen.coin, "stealing everything ends the round")
+	await _start([0, 1, 2, 3])
+	_check(_heist.loot.size() == 20, "a bigger team finds more loot")
+
+
+func _test_pause() -> void:
+	await _start([0, 1])
+	_heist.set_process(true)
+	await _pad(1, JOY_BUTTON_START)
+	var pause = _heist.get_node("%Pause")
+	_check(paused and pause.visible, "Menu pauses")
+	_check(_heist.get_node("%By").text == "by P2", "and shows who paused")
+	var left = _heist.time_left
+	await create_timer(0.2).timeout
+	_check(_heist.time_left == left, "the clock stops")
+	await _pad(0, JOY_BUTTON_B)
+	_check(not paused and not pause.visible, "B goes on")
+	await _pad(0, JOY_BUTTON_START)
+	await _pad(0, JOY_BUTTON_A)
+	_check(not paused, "so does A on Keep playing")
+	await _pad(0, JOY_BUTTON_START)
+	await _pad(0, JOY_BUTTON_DPAD_DOWN)
+	await _pad(0, JOY_BUTTON_DPAD_DOWN)
+	await _pad(0, JOY_BUTTON_A)
+	await create_timer(1.0).timeout
+	_check(current_scene.name == "Home" and not paused, "Quit to title goes home")
+
+
+func _test_controller_lost() -> void:
+	await _start([0, 1])
+	_heist.set_process(true)
+	_players._on_joy_connection_changed(1, false)
+	await process_frame
+	_check(paused, "a controller that switches off pauses the heist")
+	await _pad(0, JOY_BUTTON_START)
+	_check(paused, "and waits")
+	_players._on_joy_connection_changed(5, true)
+	await process_frame
+	_check(_players.device_at(1) == 5, "the next controller takes that place")
+	await _pad(0, JOY_BUTTON_START)
+	_check(not paused, "then the heist goes on")
+
+
+# --- Helpers
+
+func _is_heist() -> bool:
+	return current_scene != null and current_scene.scene_file_path == SCENE
+
+## Opens a fresh heist that only moves when the test says so.
+func _start(devices: Array) -> void:
+	paused = false
+	_players.playing = false
+	_players.clear()
+	for device: int in devices:
+		_players.join(device)
+	change_scene_to_file(SCENE)
+	await scene_changed
+	_heist = current_scene
+	_heist.set_process(false)
+	await process_frame
+
+
+func _play(seconds: float) -> void:
+	for i in roundi(seconds / STEP):
+		_heist.tick(STEP)
+
+
+func _wait_for(done: Callable, longest: float) -> bool:
+	for i in roundi(longest / STEP):
+		if done.call():
+			return true
+		_heist.tick(STEP)
+	return false
+
+
+func _put(place: int, at: Vector2) -> Node3D:
+	var thief = _heist.thieves[place]
+	thief.at = at
+	thief.stick = Vector2.ZERO
+	thief.velocity = Vector2.ZERO
+	return thief
+
+
+func _press(thief: Node3D) -> void:
+	thief.grabbing = true
+	thief.grab_is_new = true
+
+
+func _loot(kind: String) -> Node3D:
+	for thing in _heist.loot:
+		if thing.kind == kind and not thing.stolen:
+			return thing
+	return null
+
+
+func _push(device: int, x: float, y: float) -> void:
+	for axis in 2:
+		var event := InputEventJoypadMotion.new()
+		event.device = device
+		event.axis = axis as JoyAxis
+		event.axis_value = [x, y][axis]
+		Input.parse_input_event(event)
+
+
+func _pad(device: int, button: JoyButton) -> void:
+	for pressed: bool in [true, false]:
+		var event := InputEventJoypadButton.new()
+		event.device = device
+		event.button_index = button
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		await process_frame
+	await process_frame
+
+
+func _key(key: Key, pressed: bool, location := KEY_LOCATION_UNSPECIFIED) -> void:
+	var event := InputEventKey.new()
+	event.keycode = key
+	event.physical_keycode = key
+	event.location = location
+	event.pressed = pressed
+	Input.parse_input_event(event)
+
+
+func _check(passed: bool, what: String) -> void:
+	_checks += 1
+	if not passed:
+		_failures += 1
+	print("%s  %s" % ["ok  " if passed else "FAIL", what])

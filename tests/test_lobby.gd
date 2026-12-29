@@ -19,7 +19,11 @@ func _run() -> void:
 	for connection in _lobby.left_for_home.get_connections():
 		_lobby.left_for_home.disconnect(connection.callable)
 	_lobby.left_for_home.connect(func() -> void: _seen.append("home"))
-	_lobby.heist_started.connect(func() -> void: _seen.append("heist"))
+	for connection in _lobby.heist_started.get_connections():
+		_lobby.heist_started.disconnect(connection.callable)
+	_lobby.heist_started.connect(func() -> void:
+		_seen.append("heist")
+		_players.clear_ready())
 	_lobby.count_time = 0.1
 
 	await _test_joining()

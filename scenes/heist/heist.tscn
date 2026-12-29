@@ -1,0 +1,433 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/heist/heist.gd" id="heist"]
+[ext_resource type="Script" path="res://scenes/heist/heist_hud.gd" id="hud"]
+[ext_resource type="Script" path="res://scenes/heist/heist_pause.gd" id="pause"]
+[ext_resource type="Script" path="res://scenes/heist/heist_result.gd" id="result"]
+[ext_resource type="Script" path="res://scripts/ui/hint_bar.gd" id="hints"]
+[ext_resource type="Script" path="res://scripts/ui/menu_button.gd" id="button"]
+[ext_resource type="PackedScene" path="res://scenes/ui/notice.tscn" id="notice"]
+[ext_resource type="Texture2D" path="res://assets/heist/room.webp" id="room"]
+[ext_resource type="Texture2D" path="res://assets/heist/den.webp" id="den"]
+[ext_resource type="ArrayMesh" path="res://assets/heist/models/room.res" id="room_mesh"]
+[ext_resource type="Shader" path="res://shaders/heist_room.gdshader" id="room_shader"]
+[ext_resource type="Shader" path="res://shaders/heist_sight.gdshader" id="sight"]
+[ext_resource type="Shader" path="res://shaders/heist_hand_shadow.gdshader" id="hand"]
+[ext_resource type="AudioStream" path="res://assets/sounds/bump.wav" id="s_bump"]
+[ext_resource type="AudioStream" path="res://assets/sounds/creak.wav" id="s_creak"]
+[ext_resource type="AudioStream" path="res://assets/sounds/crash.wav" id="s_crash"]
+[ext_resource type="AudioStream" path="res://assets/sounds/drop.wav" id="s_drop"]
+[ext_resource type="AudioStream" path="res://assets/sounds/giant_step.wav" id="s_giant_step"]
+[ext_resource type="AudioStream" path="res://assets/sounds/glass.wav" id="s_glass"]
+[ext_resource type="AudioStream" path="res://assets/sounds/loot.wav" id="s_loot"]
+[ext_resource type="AudioStream" path="res://assets/sounds/lose.wav" id="s_lose"]
+[ext_resource type="AudioStream" path="res://assets/sounds/move.wav" id="s_move"]
+[ext_resource type="AudioStream" path="res://assets/sounds/pick.wav" id="s_pick"]
+[ext_resource type="AudioStream" path="res://assets/sounds/select.wav" id="s_select"]
+[ext_resource type="AudioStream" path="res://assets/sounds/slam.wav" id="s_slam"]
+[ext_resource type="AudioStream" path="res://assets/sounds/snore.wav" id="s_snore"]
+[ext_resource type="AudioStream" path="res://assets/sounds/spotted.wav" id="s_spotted"]
+[ext_resource type="AudioStream" path="res://assets/sounds/step.wav" id="s_step"]
+[ext_resource type="AudioStream" path="res://assets/sounds/wake.wav" id="s_wake"]
+[ext_resource type="AudioStream" path="res://assets/sounds/win.wav" id="s_win"]
+
+[sub_resource type="ShaderMaterial" id="room"]
+shader = ExtResource("room_shader")
+shader_parameter/picture = ExtResource("room")
+shader_parameter/tint = Vector3(1, 1, 1)
+shader_parameter/shadow = Vector3(0.36, 0.34, 0.52)
+
+[sub_resource type="ShaderMaterial" id="sight"]
+render_priority = -2
+shader = ExtResource("sight")
+
+[sub_resource type="ShaderMaterial" id="hand"]
+render_priority = -1
+shader = ExtResource("hand")
+
+[sub_resource type="PlaneMesh" id="hand_plane"]
+size = Vector2(4, 4)
+
+[sub_resource type="Gradient" id="red"]
+offsets = PackedFloat32Array(0, 0.55, 1)
+colors = PackedColorArray(0.75, 0.05, 0.12, 0, 0.75, 0.05, 0.12, 0, 0.75, 0.05, 0.12, 0.42)
+
+[sub_resource type="GradientTexture2D" id="red_edge"]
+gradient = SubResource("red")
+width = 256
+height = 144
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1.06, 0.5)
+
+[sub_resource type="StyleBoxFlat" id="pause_panel"]
+bg_color = Color(0.149, 0.169, 0.376, 1)
+border_width_left = 7
+border_width_top = 7
+border_width_right = 7
+border_width_bottom = 7
+border_color = Color(1, 1, 1, 1)
+corner_radius_top_left = 64
+corner_radius_top_right = 64
+corner_radius_bottom_right = 64
+corner_radius_bottom_left = 64
+corner_detail = 16
+
+[sub_resource type="StyleBoxFlat" id="result_panel"]
+bg_color = Color(0.106, 0.122, 0.267, 0.97)
+corner_radius_top_left = 48
+corner_radius_top_right = 48
+corner_radius_bottom_right = 48
+corner_radius_bottom_left = 48
+corner_detail = 16
+
+[node name="Heist" type="Node3D"]
+script = ExtResource("heist")
+
+[node name="Camera" type="Camera3D" parent="."]
+unique_name_in_owner = true
+current = true
+fov = 40.0
+near = 1.0
+far = 70.0
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+unique_name_in_owner = true
+shadow_enabled = true
+shadow_bias = 0.06
+shadow_normal_bias = 1.0
+directional_shadow_mode = 0
+directional_shadow_max_distance = 52.0
+
+[node name="Room" type="MeshInstance3D" parent="."]
+unique_name_in_owner = true
+material_override = SubResource("room")
+cast_shadow = 0
+mesh = ExtResource("room_mesh")
+
+[node name="Sight" type="MeshInstance3D" parent="."]
+unique_name_in_owner = true
+material_override = SubResource("sight")
+cast_shadow = 0
+
+[node name="HandShadow" type="MeshInstance3D" parent="."]
+unique_name_in_owner = true
+material_override = SubResource("hand")
+cast_shadow = 0
+mesh = SubResource("hand_plane")
+
+[node name="Screen" type="CanvasLayer" parent="."]
+
+[node name="RedEdge" type="TextureRect" parent="Screen"]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+texture = SubResource("red_edge")
+expand_mode = 1
+
+[node name="Hud" type="Control" parent="Screen"]
+unique_name_in_owner = true
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("hud")
+
+[node name="Hints" type="Control" parent="Screen"]
+unique_name_in_owner = true
+offset_left = 0.0
+offset_top = 966.0
+offset_right = 1920.0
+offset_bottom = 1054.0
+mouse_filter = 2
+script = ExtResource("hints")
+
+[node name="Notice" parent="Screen" instance=ExtResource("notice")]
+unique_name_in_owner = true
+offset_top = 168.0
+
+[node name="StepSound" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+stream = ExtResource("s_step")
+volume_db = -12.0
+max_polyphony = 4
+
+[node name="GiantStepSound" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+stream = ExtResource("s_giant_step")
+volume_db = -3.0
+max_polyphony = 2
+
+[node name="SlamSound" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+stream = ExtResource("s_slam")
+volume_db = 0.0
+max_polyphony = 1
+
+[node name="DropSound" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+stream = ExtResource("s_drop")
+volume_db = -3.0
+max_polyphony = 2
+
+[node name="BumpSound" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+stream = ExtResource("s_bump")
+volume_db = -5.0
+max_polyphony = 2
+
+[node name="PickSound" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+stream = ExtResource("s_pick")
+volume_db = -8.0
+max_polyphony = 3
+
+[node name="LootSound" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+stream = ExtResource("s_loot")
+volume_db = -5.0
+max_polyphony = 3
+
+[node name="CreakSound" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+stream = ExtResource("s_creak")
+volume_db = -4.0
+max_polyphony = 3
+
+[node name="CrashSound" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+stream = ExtResource("s_crash")
+volume_db = -1.0
+max_polyphony = 1
+
+[node name="GlassSound" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+stream = ExtResource("s_glass")
+volume_db = -4.0
+max_polyphony = 2
+
+[node name="WakeSound" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+stream = ExtResource("s_wake")
+volume_db = -3.0
+max_polyphony = 1
+
+[node name="SpottedSound" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+stream = ExtResource("s_spotted")
+volume_db = -6.0
+max_polyphony = 2
+
+[node name="Snore" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+stream = ExtResource("s_snore")
+volume_db = -11.0
+max_polyphony = 1
+
+[node name="Pause" type="CanvasLayer" parent="."]
+unique_name_in_owner = true
+process_mode = 3
+layer = 5
+visible = false
+script = ExtResource("pause")
+
+[node name="Dim" type="ColorRect" parent="Pause"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.051, 0.063, 0.188, 0.62)
+
+[node name="Box" type="Panel" parent="Pause"]
+offset_left = 556.0
+offset_top = 166.0
+offset_right = 1364.0
+offset_bottom = 914.0
+theme_override_styles/panel = SubResource("pause_panel")
+
+[node name="PauseTitle" type="Label" parent="Pause"]
+unique_name_in_owner = true
+offset_left = 560.0
+offset_top = 196.0
+offset_right = 1360.0
+offset_bottom = 346.0
+theme_override_font_sizes/font_size = 112
+text = "Paused"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="By" type="Label" parent="Pause"]
+unique_name_in_owner = true
+offset_left = 960.0
+offset_top = 346.0
+offset_right = 960.0
+offset_bottom = 402.0
+theme_override_font_sizes/font_size = 32
+grow_horizontal = 2
+text = "by P1"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Menu" type="Control" parent="Pause"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="KeepPlaying" type="Button" parent="Pause/Menu"]
+unique_name_in_owner = true
+offset_left = 650.0
+offset_top = 448.0
+offset_right = 1270.0
+offset_bottom = 560.0
+theme_override_font_sizes/font_size = 56
+text = "Keep playing"
+script = ExtResource("button")
+
+[node name="StartAgain" type="Button" parent="Pause/Menu"]
+unique_name_in_owner = true
+offset_left = 650.0
+offset_top = 586.0
+offset_right = 1270.0
+offset_bottom = 698.0
+theme_override_font_sizes/font_size = 56
+text = "Start room again"
+script = ExtResource("button")
+
+[node name="Quit" type="Button" parent="Pause/Menu"]
+unique_name_in_owner = true
+offset_left = 650.0
+offset_top = 724.0
+offset_right = 1270.0
+offset_bottom = 836.0
+theme_override_font_sizes/font_size = 56
+text = "Quit to title"
+script = ExtResource("button")
+
+[node name="MoveSound" type="AudioStreamPlayer" parent="Pause"]
+unique_name_in_owner = true
+stream = ExtResource("s_move")
+volume_db = -4.0
+max_polyphony = 1
+
+[node name="SelectSound" type="AudioStreamPlayer" parent="Pause"]
+unique_name_in_owner = true
+stream = ExtResource("s_select")
+volume_db = -4.0
+max_polyphony = 1
+
+[node name="Result" type="CanvasLayer" parent="."]
+unique_name_in_owner = true
+layer = 4
+visible = false
+script = ExtResource("result")
+
+[node name="Back" type="TextureRect" parent="Result"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+texture = ExtResource("den")
+expand_mode = 1
+
+[node name="View" type="SubViewportContainer" parent="Result"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+stretch = true
+
+[node name="Den" type="SubViewport" parent="Result/View"]
+unique_name_in_owner = true
+own_world_3d = true
+transparent_bg = true
+handle_input_locally = false
+msaa_3d = 2
+size = Vector2i(1920, 1080)
+render_target_update_mode = 3
+
+[node name="DenCamera" type="Camera3D" parent="Result/View/Den"]
+unique_name_in_owner = true
+current = true
+fov = 38.0
+near = 1.0
+far = 40.0
+
+[node name="DenSun" type="DirectionalLight3D" parent="Result/View/Den"]
+
+[node name="Panel" type="Panel" parent="Result"]
+unique_name_in_owner = true
+offset_left = 1130.0
+offset_top = 60.0
+offset_right = 1860.0
+offset_bottom = 720.0
+theme_override_styles/panel = SubResource("result_panel")
+
+[node name="Title" type="Label" parent="Result/Panel"]
+unique_name_in_owner = true
+offset_left = 0.0
+offset_top = 24.0
+offset_right = 730.0
+offset_bottom = 124.0
+theme_override_font_sizes/font_size = 72
+text = "Living room done"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Outcome" type="Label" parent="Result/Panel"]
+unique_name_in_owner = true
+offset_left = 0.0
+offset_top = 122.0
+offset_right = 730.0
+offset_bottom = 182.0
+theme_override_font_sizes/font_size = 42
+theme_override_colors/font_color = Color(1, 0.788, 0.235, 1)
+text = "You all got out"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Menu" type="Control" parent="Result"]
+unique_name_in_owner = true
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Again" type="Button" parent="Result/Menu"]
+unique_name_in_owner = true
+offset_left = 1185.0
+offset_top = 752.0
+offset_right = 1805.0
+offset_bottom = 864.0
+theme_override_font_sizes/font_size = 56
+text = "Play again"
+script = ExtResource("button")
+
+[node name="Lobby" type="Button" parent="Result/Menu"]
+unique_name_in_owner = true
+offset_left = 1185.0
+offset_top = 888.0
+offset_right = 1805.0
+offset_bottom = 1000.0
+theme_override_font_sizes/font_size = 56
+text = "Back to the lobby"
+script = ExtResource("button")
+
+[node name="WinSound" type="AudioStreamPlayer" parent="Result"]
+unique_name_in_owner = true
+stream = ExtResource("s_win")
+volume_db = -4.0
+max_polyphony = 1
+
+[node name="LoseSound" type="AudioStreamPlayer" parent="Result"]
+unique_name_in_owner = true
+stream = ExtResource("s_lose")
+volume_db = -4.0
+max_polyphony = 1
+
+[node name="PickSound2" type="AudioStreamPlayer" parent="Result"]
+unique_name_in_owner = true
+stream = ExtResource("s_select")
+volume_db = -4.0
+max_polyphony = 1

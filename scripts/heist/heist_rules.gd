@@ -1,0 +1,82 @@
+class_name HeistRules
+## Every number that decides how a heist feels, in one place. Change them here after playing.
+## Distances are in thief steps on the floor: a thief is about 1.7 tall and the room about 30 wide.
+
+const ROUND_TIME := 180.0
+
+# --- Moving
+const SNEAK_SPEED := 2.6
+const RUN_SPEED := 6.2
+## Up to here on the stick a thief sneaks. From RUN_STICK on it runs at full speed.
+const SNEAK_STICK := 0.62
+const RUN_STICK := 0.92
+const DEAD_ZONE := 0.18
+const COIN_RUN_SPEED := 5.6
+## How far a thief can reach.
+const REACH := 1.0
+
+# --- Loot: how many thieves it needs, what it is worth, and how fast that many carry it
+const LOOT := {
+	"coin": {needs = 1, value = 10, speed = 0.0, radius = 0.35},
+	"watch": {needs = 2, value = 200, speed = 2.8, radius = 0.95},
+	"phone": {needs = 4, value = 500, speed = 2.4, radius = 1.45},
+}
+## Coins in the room: some for everyone, and more for each player. A bigger team also finds a third watch.
+const COINS := 8
+const COINS_EACH := 2
+## With fewer players than the loot needs, the whole team is enough, but slower.
+const SHORT_HANDED_SPEED := 0.72
+
+# --- Noise, from 0 to 1. At 1 the giant wakes.
+const NOISE_RUN := 0.085
+const NOISE_BUMP := 0.07
+const NOISE_DROP := 0.24
+const NOISE_DROP_COIN := 0.03
+## Rushing with big loot, instead of carrying it carefully.
+const NOISE_RUSH := 0.05
+## A loose board, each time someone steps on it.
+const NOISE_BOARD := 0.16
+const NOISE_VASE := 0.75
+## How fast it gets quiet again, after a moment without noise.
+const NOISE_FADE := 0.05
+const NOISE_FADE_WAIT := 0.7
+## From here on the giant stirs in its sleep, as a warning.
+const NOISE_STIR := 0.55
+
+# --- The giant
+const WAKE_TIME := 1.6
+const LOOK_TIME := 8.0
+const LOOK_ANGLE := deg_to_rad(74)
+const LOOK_WIDTH := deg_to_rad(23)
+const HUNT_WIDTH := deg_to_rad(62)
+## Seconds in sight before it is sure.
+const NOTICE_TIME := 0.4
+const RISE_TIME := 1.1
+const HUNT_TIME := 20.0
+const HUNT_SPEED := 4.5
+## Out of sight this long and it gives up.
+const LOSE_TIME := 3.0
+const GRAB_TIME := 1.7
+## The moment in the grab when the hand reaches the floor.
+const GRAB_HIT := 0.42
+## The hand follows its target until this moment, then the target can still jump away.
+const GRAB_AIM := 0.27
+const GRAB_FOLLOW_SPEED := 5.4
+const GRAB_RADIUS := 1.15
+const CALM_SPEED := 3.4
+## A runner this close can draw the giant away from someone else.
+const DISTRACT_DISTANCE := 7.0
+
+# --- Being caught
+const FREE_TIME := 1.6
+## Alone, nobody can help: pushing the stick left and right shakes the glass off.
+const WIGGLE_STEP := 0.085
+const WIGGLE_FADE := 0.05
+## Just freed, the giant can't catch you for a moment.
+const SAFE_TIME := 1.5
+const LEAVE_TIME := 0.9
+
+
+## More players make more noise together, so each one counts for less.
+static func noise_share(players: int) -> float:
+	return 1.0 / sqrt(maxi(1, players))

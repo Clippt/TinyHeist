@@ -1,0 +1,607 @@
+class_name Heist
+extends Node3D
+## One heist in the living room: the round from the mouse hole and back.
+
+signal finished(reason: End)
+
+enum End { TIME_UP, LEFT, ALL_CAUGHT, ALL_STOLEN }
+
+const MODELS := HeistFigure.MODELS
+## Where the thieves start, in front of the mouse hole.
+const STARTS: Array[Vector2] = [Vector2(-14.2, 11.6), Vector2(-11.8, 11.6), Vector2(-14.6, 9.9), Vector2(-11.4, 9.9)]
+const COINS: Array[Vector2] = [
+	Vector2(-9.4, 2.0), Vector2(-4.6, 7.4), Vector2(-6.2, -4.6), Vector2(-0.6, -2.6), Vector2(1.6, 10.6), Vector2(4.6, -5.0),
+	Vector2(5.6, 2.0), Vector2(13.4, 3.4), Vector2(9.2, -3.2), Vector2(14.9, 7.6),
+	Vector2(-11.8, -4.4), Vector2(1.8, -6.0), Vector2(-7.6, 11.6), Vector2(11.4, -5.2), Vector2(-15.2, 4.2), Vector2(2.4, -0.4),
+]
+const WATCHES: Array[Vector2] = [Vector2(-3.4, 0.6), Vector2(10.6, 1.6), Vector2(-2.6, -5.0)]
+const PHONE := Vector2(5.4, -1.9)
+## Big loot counts from here, so its carriers don't have to squeeze into the hole.
+const HOLE_REACH := 2.3
+const CAMERA_AT := Vector3(0, 13.5, 21)
+const CAMERA_TO := Vector3(0, 2.6, -2.6)
+const HINT_TIME := 14.0
+
+var room := HeistFloor.new()
+var thieves: Array[HeistThief] = []
+var loot: Array[HeistLoot] = []
+var giant: HeistGiant
+var noise := 0.0
+var score := 0
+var time_left := HeistRules.ROUND_TIME
+## How many of each kind went through the hole.
+var stolen := {"coin": 0, "watch": 0, "phone": 0}
+var over := false
+## How long the way out has been held, from 0 to 1.
+var leaving := 0.0
+
+var _quiet_for := 0.0
+var _bump_wait := 0.0
+var _step_wait := {}
+var _shake := 0.0
+var _hints_left := HINT_TIME
+var _red := 0.0
+var _vase: MeshInstance3D
+var _boards: Array[MeshInstance3D] = []
+var _shards: Array[Dictionary] = []
+## Frames a slow PC took too long for, and how often the picture was already made simpler.
+var _slow_time := 0.0
+var _simpler := 0
+var _sight_mesh := ImmediateMesh.new()
+
+@onready var camera: Camera3D = %Camera
+@onready var hud: HeistHud = %Hud
+@onready var notice: Notice = %Notice
+@onready var _hints: HintBar = %Hints
+@onready var _pause: HeistPause = %Pause
+
+
+func _ready() -> void:
+	camera.look_at_from_position(CAMERA_AT, CAMERA_TO)
+	%Sun.look_at_from_position(Vector3.ZERO, -Vector3(-0.3933, 0.7429, 0.5419))
+	hud.heist = self
+	%Sight.mesh = _sight_mesh
+	%HandShadow.hide()
+	if Players.count() == 0:
+		# Started from the editor, without the lobby.
+		Players.join(Players.KEYBOARD_SPACE)
+	Players.playing = true
+	_add_players()
+	_add_loot()
+	giant = HeistGiant.new()
+	giant.woke_up.connect(_on_giant_woke_up)
+	giant.spotted.connect(_on_giant_spotted)
+	giant.hand_down.connect(_on_hand_down)
+	giant.stepped.connect(_on_giant_stepped)
+	giant.gave_up.connect(func() -> void: notice.say("It gives up and goes back to its chair", 2.0))
+	giant.fell_asleep.connect(_on_giant_fell_asleep)
+	add_child(giant)
+	Players.controller_lost.connect(_pause.wait_for_controller)
+	InputDevice.changed.connect(_refresh_hints)
+	_refresh_hints()
+	_warm_up()
+	%Snore.play()
+	notice.say("Sneak in, grab the loot and bring it back to the mouse hole", 4.0)
+
+
+func _exit_tree() -> void:
+	Players.playing = false
+	get_viewport().scaling_3d_scale = 1.0
+	get_viewport().msaa_3d = Viewport.MSAA_4X
+
+
+## Draws everything once behind the floor, so nothing has to be prepared in the middle of a hunt.
+func _warm_up() -> void:
+	var nodes: Array[MeshInstance3D] = []
+	for shader: Shader in [preload("res://shaders/heist_glass.gdshader"), preload("res://shaders/heist_sight.gdshader"), preload("res://shaders/heist_hand_shadow.gdshader")]:
+		var node := MeshInstance3D.new()
+		node.mesh = PlaneMesh.new()
+		node.material_override = HeistFigure.make_material(shader)
+		node.position = Vector3(0, -1, 0)
+		add_child(node)
+		nodes.append(node)
+	for i in 3:
+		await get_tree().process_frame
+	for node in nodes:
+		node.queue_free()
+
+
+## Smooth movement matters more than sharp edges, so a slow PC gets a simpler picture.
+func _keep_smooth() -> void:
+	if _simpler >= 3 or HeistRules.ROUND_TIME - time_left < 2.0:
+		return
+	_slow_time = _slow_time + get_process_delta_time() if Engine.get_frames_per_second() < 45 else 0.0
+	if _slow_time < 1.5:
+		return
+	_slow_time = 0.0
+	_simpler += 1
+	match _simpler:
+		1:
+			get_viewport().msaa_3d = Viewport.MSAA_DISABLED if OS.has_feature("web") else Viewport.MSAA_2X
+		2:
+			get_viewport().scaling_3d_scale = 0.75
+		3:
+			get_viewport().scaling_3d_scale = 0.6
+			get_viewport().msaa_3d = Viewport.MSAA_DISABLED
+
+
+func _input(event: InputEvent) -> void:
+	HeistInput.watch(event)
+	if over or SceneChanger.busy or not event.is_pressed() or event.is_echo():
+		return
+	if event is InputEventJoypadButton and event.button_index == JOY_BUTTON_START:
+		_pause.open(Players.place_of(event.device))
+		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.keycode == KEY_ESCAPE:
+		_pause.open(_keyboard_place())
+		get_viewport().set_input_as_handled()
+
+
+func _notification(what: int) -> void:
+	# In a browser or behind another window nobody can play, so wait.
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready() and not over and DisplayServer.get_name() != "headless":
+		_pause.open(-1)
+
+
+func _process(delta: float) -> void:
+	delta = minf(delta, 0.05)
+	if not over:
+		for thief in thieves:
+			thief.read_input()
+		tick(delta)
+	for thief in thieves:
+		thief.show_pose(delta)
+	for thing in loot:
+		thing.show_place(delta)
+	_move_shards(delta)
+	_show_warnings(delta)
+	_keep_smooth()
+
+
+## Everything that happens in the round. Tests call this with their own sticks.
+func tick(delta: float) -> void:
+	time_left = maxf(0.0, time_left - delta)
+	for thief in thieves:
+		_use_grab(thief, delta)
+	for thing in loot:
+		if thing.is_big() and not thing.stolen:
+			_carry(thing, delta)
+	for thief in thieves:
+		if thief.state == HeistThief.State.FREE and not (thief.loot and thief.loot.is_big()):
+			_walk(thief, delta)
+	for thief in thieves:
+		_step_on_board(thief)
+	for thing in loot:
+		thing.follow_hands()
+	_quiet_down(delta)
+	giant.tick(delta, thieves, room, noise)
+	_leave(delta)
+	if time_left <= 0.0:
+		finish(End.TIME_UP)
+
+
+# --- Players
+
+func _add_players() -> void:
+	var keyboards := range(Players.PLACES).filter(func(place: int) -> bool: return Players.device_at(place) < Players.NOBODY).size()
+	for place in Players.PLACES:
+		if not Players.has_joined(place):
+			continue
+		var thief := HeistThief.new()
+		thief.place = place
+		thief.thief = Players.thief_at(place)
+		thief.device = Players.device_at(place)
+		thief.alone_on_keyboard = keyboards == 1
+		thief.at = STARTS[thieves.size()]
+		thief.facing = -PI / 2
+		thieves.append(thief)
+		add_child(thief)
+
+
+func _keyboard_place() -> int:
+	for thief in thieves:
+		if thief.device < 0:
+			return thief.place
+	return -1
+
+
+## The controller whose buttons to show when it could be anyone's.
+func shown_device() -> int:
+	for thief in thieves:
+		if thief.device >= 0 and thief.state == HeistThief.State.FREE:
+			return thief.device
+	return thieves[0].device
+
+
+func _walk(thief: HeistThief, delta: float) -> void:
+	if thief.freeing:
+		thief.speed = 0.0
+		thief.velocity = Vector2.ZERO
+		return
+	thief.device = Players.device_at(thief.place)
+	thief.walk(delta, room)
+	var loud := thief.loudness()
+	if loud > 0.0:
+		make_noise(HeistRules.NOISE_RUN * loud * delta, thief.at, thief)
+		_step_wait[thief] = _step_wait.get(thief, 0.0) - delta
+		if _step_wait[thief] <= 0.0:
+			_step_wait[thief] = 0.24
+			hud.ring(thief.at, 40 + 34 * loud)
+			_play(%StepSound, randf_range(0.9, 1.15))
+	if room.touches_vase(thief.at, HeistThief.RADIUS) and thief.velocity.length() > HeistRules.RUN_SPEED * 0.75 and _runs_at_vase(thief.at, thief.velocity):
+		break_vase()
+	elif thief.bumped and _bump_wait <= 0.0:
+		_bump(thief.at, thief)
+
+
+func _runs_at_vase(from: Vector2, way: Vector2) -> bool:
+	return absf(way.angle_to(Vector2(room.vase.x, room.vase.y) - from)) < 0.9
+
+
+# --- Grabbing: free a friend first, then loot, then the way out
+
+func _use_grab(thief: HeistThief, delta: float) -> void:
+	thief.freeing = null
+	if thief.state == HeistThief.State.TRAPPED:
+		if thieves.size() == 1:
+			thief.wiggle(delta)
+			if thief.freedom >= 1.0:
+				_free(thief)
+		return
+	if thief.loot:
+		if not thief.grabbing:
+			_let_go(thief)
+		elif not thief.loot.is_big() and thief.at.distance_to(HeistFloor.HOLE) < 1.7:
+			_steal(thief.loot)
+		return
+	if not thief.grabbing:
+		return
+	for friend in thieves:
+		if friend.state == HeistThief.State.TRAPPED and friend.at.distance_to(thief.at) < 2.5:
+			thief.freeing = friend
+			thief.turn_to((friend.at - thief.at).angle(), delta)
+			friend.freedom += delta / HeistRules.FREE_TIME
+			if friend.freedom >= 1.0:
+				thief.freeing = null
+				_free(friend)
+			return
+	if HeistFloor.in_hole(thief.at):
+		return
+	var best: HeistLoot
+	var distance := INF
+	for thing in loot:
+		if not thing.stolen and thing.place_for(thief) != -1 and thing.at.distance_to(thief.at) - thing.rules().radius < distance:
+			distance = thing.at.distance_to(thief.at) - thing.rules().radius
+			best = thing
+	if best:
+		best.take(thief, best.place_for(thief))
+		thief.grab_is_new = false
+		_play(%PickSound)
+
+
+func _let_go(thief: HeistThief) -> void:
+	var thing := thief.loot
+	var fell := thing.drop(thief)
+	if not thing.is_big():
+		thing.at = room.push_out(thing.at, 0.3)
+		make_noise(HeistRules.NOISE_DROP_COIN, thing.at, thief)
+	elif fell:
+		make_noise(HeistRules.NOISE_DROP, thing.at, thief)
+		hud.ring(thing.at, 190)
+		_play(%DropSound)
+
+
+func _carry(thing: HeistLoot, delta: float) -> void:
+	if thing.hands() == 0:
+		return
+	thing.carry(delta, room)
+	if room.touches_vase(thing.at, thing.rules().radius) and thing.velocity.length() > 1.2 and _runs_at_vase(thing.at, thing.velocity):
+		break_vase()
+	elif thing.bumped and _bump_wait <= 0.0:
+		_bump(thing.at)
+	if thing.velocity.length() > thing.best_speed() * 0.75:
+		make_noise(HeistRules.NOISE_RUSH * delta, thing.at, thing.anyone())
+	if thing.is_lifted() and thing.at.distance_to(HeistFloor.HOLE) < HOLE_REACH + thing.rules().radius * 0.5:
+		_steal(thing)
+
+
+func _steal(thing: HeistLoot) -> void:
+	var worth: int = thing.rules().value
+	score += worth
+	stolen[thing.kind] += 1
+	thing.go_through_hole()
+	hud.pop("+%d" % worth, HeistFloor.spot(HeistFloor.HOLE, 3.2), Palette.GOLD)
+	hud.pop_score()
+	_play(%LootSound, 1.0 if thing.is_big() else 1.25)
+	if loot.all(func(other: HeistLoot) -> bool: return other.stolen):
+		finish(End.ALL_STOLEN)
+
+
+func _free(thief: HeistThief) -> void:
+	thief.set_free()
+	_play(%PickSound, 0.8)
+
+
+# --- Noise
+
+func make_noise(amount: float, where: Vector2, maker: HeistThief = null) -> void:
+	giant.hear(where, maker)
+	if giant.is_awake():
+		return
+	noise = minf(1.0, noise + amount * HeistRules.noise_share(thieves.size()))
+	_quiet_for = 0.0
+	if noise >= 1.0:
+		giant.wake()
+
+
+func _quiet_down(delta: float) -> void:
+	_bump_wait -= delta
+	_quiet_for += delta
+	if not giant.is_awake() and _quiet_for > HeistRules.NOISE_FADE_WAIT:
+		noise = maxf(0.0, noise - HeistRules.NOISE_FADE * delta)
+
+
+func _bump(where: Vector2, maker: HeistThief = null) -> void:
+	_bump_wait = 0.7
+	make_noise(HeistRules.NOISE_BUMP, where, maker)
+	hud.ring(where, 110)
+	_play(%BumpSound, randf_range(0.9, 1.1))
+
+
+## A loose board creaks once for everyone who steps on it.
+func _step_on_board(thief: HeistThief) -> void:
+	var board := HeistFloor.board_at(thief.at)
+	if board != -1 and board != thief.board and thief.state == HeistThief.State.FREE:
+		make_noise(HeistRules.NOISE_BOARD, thief.at, thief)
+		hud.ring(thief.at, 130)
+		hud.pop("Creak!", HeistFloor.spot(thief.at, 2.2), Palette.CREAM)
+		_play(%CreakSound, randf_range(0.9, 1.15))
+		var tween := create_tween()
+		tween.tween_property(_boards[board], "rotation:z", 0.07 * signf(HeistFloor.BOARDS[board].x - thief.at.x + 0.01), 0.07)
+		tween.tween_property(_boards[board], "rotation:z", 0.0, 0.25)
+	thief.board = board
+
+
+func break_vase() -> void:
+	room.has_vase = false
+	var where := Vector2(room.vase.x, room.vase.y)
+	_vase.hide()
+	_shake = 0.25
+	_play(%CrashSound)
+	hud.pop("CRASH!", HeistFloor.spot(where, 2.0), Palette.GOLD)
+	hud.ring(where, 320)
+	for i in 8:
+		var shard := _add_model("shard%d" % i, HeistFloor.spot(where, 0.8))
+		var way := Vector2.from_angle(i * TAU / 8 + 0.3) * (2.2 + 0.5 * (i % 3))
+		_shards.append({node = shard, speed = Vector3(way.x, 4.4 + i % 4, way.y), age = 0.0})
+	# Loud, but on its own it only just doesn't wake a deep sleeper.
+	if giant.is_awake():
+		giant.hear(where)
+	else:
+		noise = minf(1.0, noise + HeistRules.NOISE_VASE)
+		_quiet_for = 0.0
+		if noise >= 1.0:
+			giant.wake()
+
+
+func _move_shards(delta: float) -> void:
+	for shard in _shards:
+		var node: MeshInstance3D = shard.node
+		shard.age += delta
+		if node.position.y > 0.15 or shard.speed.y > 0.0:
+			shard.speed.y -= 19.0 * delta
+			node.position += shard.speed * delta
+			node.position.y = maxf(node.position.y, 0.14)
+			node.rotation += Vector3(7, 5, 3) * delta
+		elif shard.age > 3.0:
+			node.scale = Vector3.ONE * maxf(0.01, 1.0 - (shard.age - 3.0) * 2.0)
+			node.visible = shard.age < 3.5
+	_shards = _shards.filter(func(shard: Dictionary) -> bool: return shard.age < 3.6)
+
+
+# --- The giant
+
+func _on_giant_woke_up() -> void:
+	noise = 1.0
+	%Snore.stop()
+	_play(%WakeSound)
+	_buzz_all(0.4, 0.5, 0.5)
+	notice.say("The giant is waking up. Hide!", 2.2)
+	_refresh_hints()
+
+
+func _on_giant_spotted(thief: HeistThief) -> void:
+	_play(%SpottedSound)
+	HeistInput.buzz(thief.device, 0.6, 0.6, 0.3)
+	_refresh_hints()
+
+
+func _on_giant_stepped() -> void:
+	_shake = maxf(_shake, 0.07)
+	_play(%GiantStepSound, randf_range(0.92, 1.05))
+	_buzz_all(0.12, 0.0, 0.12)
+
+
+func _on_hand_down(where: Vector2) -> void:
+	_shake = 0.2
+	_play(%SlamSound)
+	var caught: HeistThief
+	for thief in thieves:
+		if thief.state != HeistThief.State.FREE or thief.safe_time > 0.0 or HeistFloor.in_hole(thief.at) or HeistFloor.under_table(thief.at):
+			continue
+		var distance := thief.at.distance_to(where)
+		if distance < HeistRules.GRAB_RADIUS and (caught == null or distance < caught.at.distance_to(where)):
+			caught = thief
+	if caught:
+		_catch(caught)
+
+
+func _catch(thief: HeistThief) -> void:
+	if thief.loot:
+		_let_go(thief)
+	thief.trap()
+	_play(%GlassSound)
+	HeistInput.buzz(thief.device, 1.0, 1.0, 0.6)
+	var free := thieves.any(func(other: HeistThief) -> bool: return other.state == HeistThief.State.FREE)
+	giant.caught(thief, free)
+	_refresh_hints()
+	if not free and thieves.size() > 1:
+		finish(End.ALL_CAUGHT)
+
+
+func _on_giant_fell_asleep() -> void:
+	noise = 0.0
+	_quiet_for = 0.0
+	%Snore.play()
+	_refresh_hints()
+
+
+# --- The end of the round
+
+func can_leave() -> bool:
+	var free := thieves.filter(func(thief: HeistThief) -> bool: return thief.state == HeistThief.State.FREE)
+	return not over and not free.is_empty() and free.all(func(thief: HeistThief) -> bool: return HeistFloor.in_hole(thief.at))
+
+
+func _leave(delta: float) -> void:
+	# Still holding the button from bringing in loot doesn't count.
+	if can_leave() and thieves.any(func(thief: HeistThief) -> bool: return thief.grabbing and thief.grab_is_new):
+		leaving += delta / HeistRules.LEAVE_TIME
+		if leaving >= 1.0:
+			finish(End.LEFT)
+	else:
+		leaving = 0.0
+
+
+func finish(reason: End) -> void:
+	if over:
+		return
+	over = true
+	%Snore.stop()
+	for thief in thieves:
+		thief.stick = Vector2.ZERO
+		thief.speed = 0.0
+		thief.hunted = false
+	_hints.hide()
+	notice.say({
+		End.TIME_UP: "Time's up!", End.LEFT: "Everyone out!",
+		End.ALL_CAUGHT: "The giant caught everyone!", End.ALL_STOLEN: "You stole everything!",
+	}[reason], 1.6)
+	finished.emit(reason)
+	await get_tree().create_timer(1.7, false).timeout
+	%Result.open(self, reason)
+
+
+# --- What you see
+
+func _add_loot() -> void:
+	for at in COINS.slice(0, HeistRules.COINS + HeistRules.COINS_EACH * thieves.size()):
+		_add_one("coin", at)
+	for at in WATCHES.slice(0, 2 if thieves.size() < 3 else 3):
+		_add_one("watch", at)
+	_add_one("phone", PHONE)
+	for at in HeistFloor.BOARDS:
+		_boards.append(_add_model("board", HeistFloor.spot(at)))
+	_vase = _add_model("vase", HeistFloor.spot(Vector2(room.vase.x, room.vase.y), 0.05))
+
+
+func _add_one(kind: String, at: Vector2) -> void:
+	var thing := HeistLoot.new()
+	thing.kind = kind
+	thing.at = at
+	thing.players = thieves.size()
+	loot.append(thing)
+	add_child(thing)
+
+
+func _add_model(model: String, at: Vector3) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.mesh = load(MODELS + model + ".res")
+	node.material_override = HeistFigure.make_material()
+	node.position = at
+	add_child(node)
+	return node
+
+
+func _refresh_hints() -> void:
+	_hints_left = HINT_TIME
+	var device := shown_device()
+	var grab := HeistHud.button_for(device)
+	if giant.is_awake():
+		_hints.hints = [["Stick" if device >= 0 else "Arrows", "Run and hide"]]
+		if thieves.size() > 1:
+			_hints.hints += [[grab, "Hold to free a friend"]]
+	elif device >= 0:
+		_hints.hints = [["Stick", "Push a little to sneak, fully to run"], [grab, "Hold to grab"]]
+	elif thieves[0].alone_on_keyboard:
+		_hints.hints = [["WASD", "Run"], ["Shift", "Sneak"], [grab, "Hold to grab"], ["Esc", "Pause"]]
+	else:
+		_hints.hints = [["WASD", "P1"], ["Arrows", "P2"], ["Shift", "Sneak"], ["Space / Enter", "Hold to grab"]]
+
+
+func _show_warnings(delta: float) -> void:
+	# The hints make place for the floor once everyone has read them, or walks there.
+	_hints_left -= delta
+	var in_the_way := thieves.any(func(thief: HeistThief) -> bool: return thief.at.y < -4.6)
+	_hints.modulate.a = move_toward(_hints.modulate.a, 0.0 if _hints_left <= 0.0 else 0.25 if in_the_way else 1.0, delta * 3.0)
+	_shake = move_toward(_shake, 0.0, delta * 0.7)
+	var now := Time.get_ticks_msec() * 0.001
+	camera.v_offset = _shake * sin(now * 61.0)
+	camera.h_offset = _shake * 0.6 * sin(now * 47.0)
+	_red = move_toward(_red, 1.0 if giant.is_hunting() else 0.0, delta * 2.0)
+	%RedEdge.modulate.a = _red * (0.8 + 0.2 * sin(now * 6.0))
+	%RedEdge.visible = _red > 0.0
+	var warm := Vector3.ONE.lerp(Vector3(1.12, 0.86, 0.88), _red)
+	%Room.material_override.set_shader_parameter("tint", warm)
+	_show_sight()
+	_show_hand_shadow()
+
+
+## Paints what the giant can see on the floor.
+func _show_sight() -> void:
+	_sight_mesh.clear_surfaces()
+	if not giant.is_looking():
+		return
+	var hunting := giant.state == HeistGiant.State.HUNTING
+	var material: ShaderMaterial = %Sight.material_override
+	material.set_shader_parameter("color", Vector3(1.0, 0.25, 0.2) if hunting else Vector3(1.0, 0.8, 0.25))
+	material.set_shader_parameter("strength", 0.30 if hunting else 0.5)
+	var from := giant.eyes()
+	var width := giant.look_width()
+	var reach := 34.0 if not hunting else 14.0
+	var rays := 56
+	_sight_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	var last := Vector2.ZERO
+	var last_part := 0.0
+	for i in rays + 1:
+		var way := Vector2.from_angle(giant.look + lerpf(-width, width, float(i) / rays))
+		var part := room.ray(from, from + way * reach)
+		var end := from + way * reach * part
+		if i > 0:
+			for corner: Array in [[from, 0.0, i - 0.5], [last, last_part, i - 1.0], [end, part, i]]:
+				_sight_mesh.surface_set_uv(Vector2(corner[1], corner[2] / rays))
+				_sight_mesh.surface_add_vertex(HeistFloor.spot(corner[0], 0.08))
+		last = end
+		last_part = part
+	_sight_mesh.surface_end()
+
+
+func _show_hand_shadow() -> void:
+	var part := giant._time / HeistRules.GRAB_TIME
+	%HandShadow.visible = giant.state == HeistGiant.State.GRABBING and part < HeistRules.GRAB_HIT + 0.05
+	if %HandShadow.visible:
+		var near := clampf(part / HeistRules.GRAB_HIT, 0.0, 1.0)
+		%HandShadow.position = HeistFloor.spot(giant.hand, 0.1)
+		%HandShadow.rotation.y = giant.facing - PI / 2
+		%HandShadow.scale = Vector3.ONE * lerpf(1.5, 1.0, near)
+		%HandShadow.material_override.set_shader_parameter("near", near)
+
+
+func _buzz_all(weak: float, strong: float, seconds: float) -> void:
+	for thief in thieves:
+		HeistInput.buzz(thief.device, weak, strong, seconds)
+
+
+func _play(player: AudioStreamPlayer, pitch := 1.0) -> void:
+	player.pitch_scale = pitch
+	player.play()

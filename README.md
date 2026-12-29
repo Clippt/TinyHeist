@@ -8,7 +8,8 @@ Made with [Godot 4.8](https://godotengine.org/download) in GDScript.
 
 - The home screen: Play, Settings and Quit. The giant breathes and sometimes stirs, and the thieves freeze when it does.
 - Settings: volume and full screen, remembered between games, and a controller guide that lights up the buttons you press.
-- The lobby: Play opens it. One to four players join, choose a thief, get ready and start together. After the countdown it shows a short note, because the first heist isn't built yet.
+- The lobby: Play opens it. One to four players join, choose a thief, get ready and start together. After the countdown the heist starts.
+- The first heist, in the living room. Sneak in, grab coins, watches and the phone, and bring them to the mouse hole within three minutes. Noise wakes the giant, who looks around and hunts whoever it sees. Playing alone works too.
 
 ## Open it
 
@@ -33,10 +34,32 @@ PlayStation controllers work the same way: Cross is A, Circle is B and Options i
 
 Two players can pick the same thief. The clothes take the player's colour: red, blue, yellow or green.
 
+## The heist
+
+| | Controller | Space player | Enter player |
+|---|---|---|---|
+| Run | Push the left stick fully | W, A, S and D | Arrow keys |
+| Sneak, without noise | Push it a little | Left Shift as well | Right Shift as well |
+| Grab and carry, free a friend, leave through the hole | Hold A | Hold Space | Hold Enter |
+| Pause | Menu | Esc | Esc |
+
+- A coin needs one thief, a watch two and the phone four. With fewer players the whole team is enough, but slower.
+- Running, bumping into furniture, loose boards, rushing with big loot and dropping it all make noise. The vase nearly fills the bar.
+- Awake, the giant looks around for eight seconds. The table, the ball, the blocks, the books and the mouse hole hide you.
+- It hunts for up to 20 seconds. A hand shadow shows where it will grab. A friend who runs close by draws it away.
+- Caught thieves sit under a glass until a friend holds the button beside it. Alone, shake the stick left and right.
+- When everyone is in the mouse hole, hold the button there to leave early.
+
+Every number is in `scripts/heist/heist_rules.gd`.
+
+The room is a finished picture on simple 3D furniture, and the thieves, the giant and the loot are 3D models in front of it. `tools/build_heist_models.gd` makes the files in `assets/heist/models/` from the drawing scripts, which are not in this repository.
+
 ## Folders
 
 - `scenes/home/`: the home screen and its scripts
 - `scenes/lobby/`: the lobby and its player cards
+- `scenes/heist/`: the heist, what is drawn over it, the pause menu and the result
+- `scripts/heist/`: the rules, the room, the thieves, the loot and the giant
 - `scenes/ui/`: the message that pops up at the top
 - `scripts/ui/`: buttons and rows shared by every menu
 - `scripts/autoload/`: settings, who is playing, screen changes and the "what did players use last" helper
@@ -50,6 +73,7 @@ Two players can pick the same thief. The clothes take the player's colour: red, 
 godot --headless --path . --import
 godot --headless --path . -s tests/test_home.gd
 godot --headless --path . -s tests/test_lobby.gd
+godot --headless --path . -s tests/test_heist.gd
 ```
 
 ## Make a Windows version

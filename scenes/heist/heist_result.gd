@@ -1,0 +1,130 @@
+class_name HeistResult
+extends CanvasLayer
+## What the team stole, shown in the den behind the mouse hole.
+
+const NAMES := {"coin": "Coins", "watch": "Watches", "phone": "Phone"}
+const DEN_LAMPS: Array[Vector4] = [Vector4(-5, 4, 1, 14), Vector4(5, 5, 0, 14), Vector4(0, 6.5, -3.5, 9)]
+const DEN_COLORS: Array[Vector3] = [Vector3(2.4, 1.4, 0.5), Vector3(2.2, 1.2, 0.45), Vector3(1.6, 1.0, 0.5)]
+
+var _figures: Array[HeistFigure] = []
+
+var _happy := true
+var _heist: Heist
+var _count := 0.0
+
+@onready var _panel: Control = %Panel
+
+
+func _ready() -> void:
+	hide()
+	set_process(false)
+	_panel.draw.connect(_draw_panel)
+	%Again.pressed.connect(_go.bind("res://scenes/heist/heist.tscn"))
+	%Lobby.pressed.connect(_go.bind("res://scenes/lobby/lobby.tscn"))
+
+
+func open(heist: Heist, reason: Heist.End) -> void:
+	_heist = heist
+	_happy = heist.score > 0 and reason != Heist.End.ALL_CAUGHT
+	%Title.text = "Living room done" if heist.score > 0 else "Nothing stolen"
+	%Outcome.text = _outcome(reason)
+	_build_den()
+	show()
+	set_process(true)
+	# Someone may still be holding the grab button.
+	%Menu.hide()
+	get_tree().create_timer(0.7).timeout.connect(func() -> void:
+		%Menu.show()
+		%Again.grab_focus())
+	(%WinSound if _happy else %LoseSound).play()
+
+
+func _outcome(reason: Heist.End) -> String:
+	match reason:
+		Heist.End.ALL_STOLEN:
+			return "You stole everything!"
+		Heist.End.ALL_CAUGHT:
+			return "The giant caught everyone"
+		Heist.End.TIME_UP:
+			return "Time ran out"
+	var left := _heist.thieves.filter(func(thief: HeistThief) -> bool: return thief.state == HeistThief.State.TRAPPED)
+	if left.is_empty():
+		return "You all got out" if _heist.thieves.size() > 1 else "You got out"
+	return "%s stayed behind" % " and ".join(left.map(func(thief: HeistThief) -> String: return "P%d" % (thief.place + 1)))
+
+
+## The players' own thieves cheer in front of the picture of the den.
+func _build_den() -> void:
+	var camera: Camera3D = %DenCamera
+	camera.look_at_from_position(Vector3(0, 2.2, 13.2), Vector3(0, 1.35, -2))
+	var count := _heist.thieves.size()
+	for i in count:
+		var thief := _heist.thieves[i]
+		var figure := HeistFigure.new()
+		figure.setup("t%d" % thief.thief)
+		figure.dress(thief.thief, thief.place)
+		var look: ShaderMaterial = figure.material_override
+		look.set_shader_parameter("lamps", DEN_LAMPS)
+		look.set_shader_parameter("lamp_colors", DEN_COLORS)
+		look.set_shader_parameter("sun", Vector3(0.55, 0.45, 0.45))
+		look.set_shader_parameter("shade_high", Vector3(0.34, 0.24, 0.22))
+		%Den.add_child(figure)
+		figure.position = Vector3(-2.9 + (i - (count - 1) / 2.0) * 1.75, 0.05, 2.7 - 0.3 * (i % 2))
+		figure.rotation.y = -PI / 2 + 0.28 - 0.1 * i
+		figure.phase = i * 0.27
+		figure.play("cheer" if _happy and thief.state == HeistThief.State.FREE else "sad")
+		_figures.append(figure)
+		var shadow := MeshInstance3D.new()
+		shadow.mesh = PlaneMesh.new()
+		shadow.material_override = ShaderMaterial.new()
+		shadow.material_override.shader = preload("res://shaders/heist_spot.gdshader")
+		%Den.add_child(shadow)
+		shadow.position = figure.position + Vector3(0.12, -0.03, 0)
+
+
+func _process(delta: float) -> void:
+	_count = minf(1.0, _count + delta / 1.1)
+	for figure in _figures:
+		figure.phase += delta * (1.1 if figure.clip == "cheer" else 0.4)
+		figure.pose(delta)
+	_panel.queue_redraw()
+
+
+func _draw_panel() -> void:
+	if not _heist:
+		return
+	var top := 200.0
+	for kind: String in NAMES:
+		var row := Rect2(44, top, _panel.size.x - 88, 90)
+		Paint.pill(_panel, row, Color("2f3670"), 30)
+		_draw_icon(kind, row.position + Vector2(58, 45))
+		var many: int = _heist.stolen[kind]
+		Paint.text(_panel, Rect2(row.position.x + 114, top, 260, 90), NAMES[kind], 46, Palette.CREAM, HORIZONTAL_ALIGNMENT_LEFT)
+		Paint.text(_panel, Rect2(row.position.x + 320, top, 120, 90), "x %d" % many, 42, Color("aab2f0"), HORIZONTAL_ALIGNMENT_LEFT)
+		Paint.text(_panel, Rect2(row.position.x, top, row.size.x - 30, 90), str(many * HeistRules.LOOT[kind].value), 48, Palette.GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+		top += 104
+	Paint.text(_panel, Rect2(60, top + 24, 300, 110), "Total", 66, Palette.CREAM, HORIZONTAL_ALIGNMENT_LEFT)
+	var total := str(roundi(_heist.score * _count))
+	Paint.text(_panel, Rect2(60, top + 24, _panel.size.x - 134, 110), total, 84, Palette.GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+	HeistHud.draw_coin(_panel, Vector2(_panel.size.x - 124 - Paint.text_width(total, 84), top + 80), 34)
+
+
+func _draw_icon(kind: String, center: Vector2) -> void:
+	match kind:
+		"coin":
+			HeistHud.draw_coin(_panel, center, 29)
+		"watch":
+			_panel.draw_circle(center - Vector2(0, 28), 6, Color("e89a1e"), false, 4, true)
+			_panel.draw_circle(center + Vector2(0, 3), 25, Palette.GOLD, true, -1, true)
+			_panel.draw_circle(center + Vector2(0, 3), 18.5, Palette.CREAM, true, -1, true)
+			_panel.draw_polyline([center + Vector2(0, -9), center + Vector2(0, 3), center + Vector2(9, 7)], Palette.INK, 4, true)
+		"phone":
+			Paint.pill(_panel, Rect2(center - Vector2(16, 28), Vector2(32, 56)), Color("5a6299"), 7)
+			Paint.pill(_panel, Rect2(center - Vector2(12, 23), Vector2(24, 46)), Color("4e8bff"), 3)
+
+
+func _go(path: String) -> void:
+	if SceneChanger.busy:
+		return
+	%PickSound2.play()
+	await SceneChanger.go_to(path)

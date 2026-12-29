@@ -5,6 +5,8 @@ extends Node
 ## Two players can pick the same thief.
 
 signal changed
+## During a heist: this player's controller switched off.
+signal controller_lost(place: int)
 
 const PLACES := 4
 
@@ -13,9 +15,15 @@ const NOBODY := -1
 const KEYBOARD_SPACE := -2
 const KEYBOARD_ENTER := -3
 
+## True during a heist. Players then keep their place when their controller switches off,
+## and take the next controller that connects.
+var playing := false
+
 var _devices := PackedInt32Array([NOBODY, NOBODY, NOBODY, NOBODY])
 ## The thief of each player, as an index into Thieves.
 var _thieves := PackedInt32Array([0, 1, 2, 3])
+## Places whose controller switched off during a heist.
+var _waiting: Array[int] = []
 var _ready_places := PackedByteArray([0, 0, 0, 0])
 
 
@@ -98,10 +106,19 @@ func clear_ready() -> void:
 
 func clear() -> void:
 	_devices.fill(NOBODY)
+	_waiting.clear()
 	clear_ready()
 
 
 func _on_joy_connection_changed(device: int, connected: bool) -> void:
 	var place := place_of(device)
 	if not connected and place != -1:
-		leave(place)
+		if playing:
+			_waiting.append(place)
+			_devices[place] = NOBODY
+			controller_lost.emit(place)
+		else:
+			leave(place)
+	elif connected and playing and place == -1 and not _waiting.is_empty():
+		_devices[_waiting.pop_front()] = device
+		changed.emit()
