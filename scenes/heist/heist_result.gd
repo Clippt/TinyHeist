@@ -2,7 +2,8 @@ class_name HeistResult
 extends CanvasLayer
 ## What the team stole, shown in the den behind the mouse hole.
 
-const NAMES := {"coin": "Coins", "ring": "Ring", "watch": "Watches", "phone": "Phone", "spoon": "Spoons", "cheese": "Cheese"}
+const NAMES := {"coin": "Coins", "ring": "Ring", "watch": "Watches", "phone": "Phone", "spoon": "Spoons", "cheese": "Cheese",
+	"brush": "Brushes", "duck": "Duck", "key": "Keys", "jewels": "Jewels", "carrot": "Carrots", "can": "Can"}
 const DEN_LAMPS: Array[Vector4] = [Vector4(-5, 4, 1, 14), Vector4(5, 5, 0, 14), Vector4(0, 6.5, -3.5, 9)]
 const DEN_COLORS: Array[Vector3] = [Vector3(2.4, 1.4, 0.5), Vector3(2.2, 1.2, 0.45), Vector3(1.6, 1.0, 0.5)]
 
@@ -135,6 +136,40 @@ func _draw_icon(kind: String, center: Vector2) -> void:
 			_panel.draw_rect(Rect2(center + Vector2(-28, 4), Vector2(56, 20)), Palette.GOLD)
 			for hole: Vector3 in [Vector3(-14, 14, 5), Vector3(6, 11, 4), Vector3(18, 17, 3.5), Vector3(12, -7, 4)]:
 				_panel.draw_circle(center + Vector2(hole.x, hole.y), hole.z, Color("e08a1e"), true, -1, true)
+		"brush":
+			_panel.draw_line(center + Vector2(-8, 6), center + Vector2(28, 6), Color("3fb3c8"), 8, true)
+			Paint.pill(_panel, Rect2(center + Vector2(-30, 1), Vector2(26, 10)), Color("3fb3c8"), 5)
+			for i in 4:
+				_panel.draw_line(center + Vector2(-26 + i * 6, 1), center + Vector2(-26 + i * 6, -11), Palette.CREAM, 4.5, true)
+		"key":
+			_panel.draw_circle(center + Vector2(-15, 0), 11, Palette.GOLD, false, 7, true)
+			_panel.draw_line(center + Vector2(-3, 0), center + Vector2(28, 0), Palette.GOLD, 7, true)
+			_panel.draw_line(center + Vector2(15, 0), center + Vector2(15, 12), Palette.GOLD, 6, true)
+			_panel.draw_line(center + Vector2(25, 0), center + Vector2(25, 12), Palette.GOLD, 6, true)
+		"carrot":
+			for end: Vector2 in [Vector2(28, -16), Vector2(31, -5), Vector2(20, -21)]:
+				_panel.draw_line(center + Vector2(11, -6), center + end, Color("57b34e"), 6, true)
+			_panel.draw_circle(center + Vector2(9, -4), 9.5, Color("f0782a"), true, -1, true)
+			_panel.draw_colored_polygon([center + Vector2(5, -13), center + Vector2(13, 5), center + Vector2(-28, 16)], Color("f0782a"))
+		"duck":
+			_panel.draw_colored_polygon([center + Vector2(-28, -6), center + Vector2(0, 4), center + Vector2(-18, 16)], Color("ffc928"))
+			_panel.draw_set_transform(center + Vector2(-2, 11), 0.0, Vector2(1.0, 0.6))
+			_panel.draw_circle(Vector2.ZERO, 23, Color("ffc928"), true, -1, true)
+			_panel.draw_set_transform(Vector2.ZERO)
+			_panel.draw_circle(center + Vector2(10, -11), 13, Color("ffc928"), true, -1, true)
+			Paint.pill(_panel, Rect2(center + Vector2(20, -12), Vector2(12, 7)), Color("f0782a"), 3)
+			_panel.draw_circle(center + Vector2(14, -14), 2.6, Palette.INK, true, -1, true)
+		"jewels":
+			Paint.pill(_panel, Rect2(center + Vector2(-24, -24), Vector2(48, 24)), Color("5d2f80"), 8)
+			for gem: Vector3 in [Vector3(-14, 0, 0), Vector3(-1, -4, 1), Vector3(12, 0, 2)]:
+				_panel.draw_circle(center + Vector2(gem.x, gem.y), 8, [Palette.RED, Palette.GOLD, Color("8fe6ff")][int(gem.z)], true, -1, true)
+			Paint.pill(_panel, Rect2(center + Vector2(-26, 2), Vector2(52, 23)), Color("8a4ab3"), 5)
+			_panel.draw_circle(center + Vector2(0, 12), 5, Palette.GOLD, true, -1, true)
+		"can":
+			_panel.draw_circle(center + Vector2(-18, 4), 10, Palette.GOLD, false, 5, true)
+			_panel.draw_line(center + Vector2(8, 14), center + Vector2(26, -10), Color("3f9fc8"), 7, true)
+			_panel.draw_line(center + Vector2(20, -15), center + Vector2(31, -6), Palette.GOLD, 6, true)
+			Paint.pill(_panel, Rect2(center + Vector2(-17, -12), Vector2(30, 34)), Color("3f9fc8"), 5)
 		"phone":
 			Paint.pill(_panel, Rect2(center - Vector2(16, 28), Vector2(32, 56)), Color("5a6299"), 7)
 			Paint.pill(_panel, Rect2(center - Vector2(12, 23), Vector2(24, 46)), Color("4e8bff"), 3)

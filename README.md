@@ -11,7 +11,7 @@ Made with [Godot 4.8](https://godotengine.org/download) in GDScript.
 - The home screen: Play, Settings and Quit. The giant breathes and sometimes stirs, and the thieves freeze when it does.
 - Settings: volume and full screen, remembered between games, and a controller guide that lights up the buttons you press.
 - The lobby: Play opens it. One to four players join, choose a thief, get ready and start together. After the countdown the heist starts.
-- Two rooms: the living room and the kitchen. Sneak in, grab coins and big loot, and bring them to the mouse hole within three minutes. Climb the ropes to the table top for the ring. Noise wakes the giant, who gets up, searches the room and hunts whoever it sees. Playing alone works too.
+- Five rooms: the living room, the kitchen, the bathroom, the bedroom and the garden. Sneak in, grab coins and big loot, and bring them to the mouse hole within three minutes. Climb the ropes to the table top for the ring. Noise wakes the giant, who gets up, searches the room and hunts whoever it sees. Playing alone works too.
 
 ## Open it
 
@@ -50,8 +50,8 @@ There are seven thieves: Pip, Bolt, Mochi, Tad, Monty, Juno and Dot. Two players
 | Climb a rope | A beside it, then up or down on the stick | Space, then W or S | Enter, then Up or Down |
 | Pause | Menu | Esc | Esc |
 
-- A coin needs one thief, a watch or a spoon two, and the phone or the cheese four. With fewer players the whole team is enough, but slower.
-- Running, bumping into furniture, loose boards, rushing with big loot and dropping it all make noise. The vase, or the cookie jar in the kitchen, nearly fills the bar. The giant sleeps lighter in the kitchen: every noise counts for a fifth more.
+- A coin needs one thief, middle-sized loot two (watch, spoon, toothbrush, key, carrot), and the biggest loot four (phone, cheese, rubber duck, jewellery box, watering can). With fewer players the whole team is enough, but slower.
+- Running, bumping into furniture, loose boards, puddles, dry twigs, rushing with big loot and dropping it all make noise. Each room has one thing that breaks, such as the vase or the piggy bank, and that nearly fills the bar. The giant sleeps lighter in the kitchen, where every noise counts for a fifth more, and in the bathroom, where it counts for a tenth more. In the garden noise counts for less.
 - Two ropes lead to the table top, where a ring and two coins lie. Walk over the edge at a rope to climb down with your loot. Anywhere else, pushing over the edge jumps off, which is quick but loud. Nothing hides you up there.
 - While the giant opens its eyes, the yellow light shows what is in front of it. It chases whoever still stands there at once. Awake, it also notices everyone close by, in front of it and beside it, also on the way back to its chair.
 - Otherwise the giant looks around from its chair, then gets up and searches. It goes to the noise first and then to other places. Furniture only hides you from one side, so keep moving. Sometimes it bends down and looks under the table. The mouse hole is always safe.

@@ -21,8 +21,14 @@ const LOOT := {
 	"ring": {needs = 1, value = 150, speed = 0.0, radius = 0.4},
 	"watch": {needs = 2, value = 200, speed = 2.8, radius = 0.95},
 	"spoon": {needs = 2, value = 200, speed = 2.8, radius = 0.95},
+	"brush": {needs = 2, value = 200, speed = 2.8, radius = 0.95},
+	"key": {needs = 2, value = 200, speed = 2.8, radius = 0.95},
+	"carrot": {needs = 2, value = 200, speed = 2.8, radius = 0.95},
 	"phone": {needs = 4, value = 500, speed = 2.4, radius = 1.45},
 	"cheese": {needs = 4, value = 500, speed = 2.4, radius = 1.45},
+	"duck": {needs = 4, value = 500, speed = 2.4, radius = 1.45},
+	"jewels": {needs = 4, value = 500, speed = 2.4, radius = 1.45},
+	"can": {needs = 4, value = 500, speed = 2.4, radius = 1.45},
 }
 ## Coins in the room: some for everyone, and more for each player. A bigger team also finds a third watch.
 const COINS := 8

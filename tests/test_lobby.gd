@@ -193,8 +193,11 @@ func _test_changing_room() -> void:
 	var first: String = HeistFloor.map.title
 	await _pad(0, JOY_BUTTON_Y)
 	_check(first == "Living room" and HeistFloor.map.title == "Kitchen", "Y changes the room")
-	await _pad(0, JOY_BUTTON_Y)
-	_check(HeistFloor.map.title == first, "and back again")
+	var titles := {first: true}
+	for i in HeistMap.all().size() - 1:
+		titles[HeistFloor.map.title] = true
+		await _pad(0, JOY_BUTTON_Y)
+	_check(titles.size() == 5 and HeistFloor.map.title == first, "through all five rooms and back again")
 
 
 func _test_keyboard_players() -> void:

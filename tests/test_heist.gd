@@ -33,7 +33,7 @@ func _run() -> void:
 		_test_coin, _test_watch_needs_two, _test_phone, _test_drop_is_loud, _test_vase, _test_loose_boards, _test_giant_wakes_and_sleeps, _test_search, _test_peek,
 		_test_climbing, _test_table_loot, _test_jump_off, _test_caught_on_table,
 		_test_hunt_and_escape, _test_sees_who_is_in_front, _test_caught_and_freed, _test_too_late, _test_distract, _test_all_caught,
-		_test_push, _test_hold, _test_leaving, _test_kitchen,
+		_test_push, _test_hold, _test_leaving, _test_other_rooms,
 		_test_solo, _test_solo_shakes_free, _test_time_up_and_result, _test_all_stolen, _test_pause, _test_controller_lost,
 	]:
 		await test.call()
@@ -600,13 +600,27 @@ func _test_hold() -> void:
 	_check(thief.holding == null and friend.state == _thief.State.CAGED, "the giant takes them out of your arms")
 
 
-## Everything has to be in reach in the kitchen too.
-func _test_kitchen() -> void:
-	HeistFloor.map = HeistMap.all()[1]
+## Everything has to be in reach in every other room too.
+func _test_other_rooms() -> void:
+	# The way home for the biggest loot.
+	var ways := {
+		"Kitchen": [Vector2(-9, -0.4), Vector2(-5, 1), Vector2(-1, 1), Vector2(12.6, 1.5), Vector2(13.2, 7), Vector2(12.5, 13)],
+		"Bathroom": [Vector2(-1, 1.6), Vector2(6, 1.2), Vector2(13, 1.2), Vector2(13.2, 7), Vector2(12.8, 13)],
+		"Bedroom": [Vector2(-1, 0), Vector2(-5.6, 0.6), Vector2(-5.6, 7), Vector2(-6, 13)],
+		"Garden": [Vector2(-2.5, 0), Vector2(-0.5, 5), Vector2(0, 13)],
+	}
+	for i in range(1, HeistMap.all().size()):
+		HeistFloor.map = HeistMap.all()[i]
+		print("  ", HeistFloor.map.title)
+		await _test_room(ways[HeistFloor.map.title])
+	HeistFloor.map = HeistMap.all()[0]
+
+
+func _test_room(way: Array) -> void:
 	await _start([0, 1, 2, 3])
 	var map = HeistFloor.map
 	var room = _heist.room
-	_check(_heist.map.title == "Kitchen" and _heist.stolen.has("cheese"), "the kitchen opens")
+	_check(_heist.map == map and _heist.stolen.has(map.team_kind), "the room opens")
 	var giant = _heist.giant
 	for i in 4:
 		_put(i, map.hole + Vector2(0, 1))
@@ -631,24 +645,24 @@ func _test_kitchen() -> void:
 	_check(_wait_for(func() -> bool: return thief.state == _thief.State.CARRIED, 20.0), "it catches you")
 	_check(_wait_for(func() -> bool: return thief.state == _thief.State.CAGED, 20.0), "and brings you to the cage")
 	giant._fall_asleep()
-	_put(1, _heist.cage.at + Vector2(2.4, 0)).grabbing = true
+	_put(1, _heist.cage.at + _heist.cage.at.direction_to(map.cage_stand) * 2.4).grabbing = true
 	_play(HeistRules.FREE_TIME + 1.0)
 	_check(thief.state == _thief.State.FREE and room.push_out(thief.at, _thief.RADIUS).distance_to(thief.at) < 0.05, "a friend can open it")
 	_heist.thieves[1].grabbing = false
 	giant._forget_target()
 	giant._fall_asleep()
-	var cheese = _loot("cheese")
+	var big = _loot(map.team_kind)
 	for i in 4:
-		_put(i, cheese.at + _loot_script.PLACES.cheese[i]).grabbing = true
-	for goal: Vector2 in [Vector2(-9, -0.4), Vector2(-5, 1), Vector2(-1, 1), Vector2(12.6, 1.5), Vector2(13.2, 7), Vector2(12.5, 13)]:
+		_put(i, big.at + _loot_script.PLACES[map.team_kind][i]).grabbing = true
+	for goal: Vector2 in way:
 		for i in 900:
-			if cheese.stolen or cheese.at.distance_to(goal) < 0.5:
+			if big.stolen or big.at.distance_to(goal) < 0.5:
 				break
 			for one in _heist.thieves:
-				one.stick = (goal - cheese.at).normalized()
+				one.stick = (goal - big.at).normalized()
 				one.safe_time = 1.0
 			_heist.tick(STEP)
-	_check(cheese.stolen and _heist.stolen.cheese == 1, "the cheese fits through the room to the mouse hole")
+	_check(big.stolen and _heist.stolen[map.team_kind] == 1, "the biggest loot fits through the room to the mouse hole")
 	for i in 2:
 		thief = _put(0, map.ropes[i])
 		thief.up = false
@@ -666,7 +680,7 @@ func _test_kitchen() -> void:
 	thief.height = 0.0
 	thief.stick = Vector2(0, 1)
 	_play(1.0)
-	_check(not room.has_vase, "the cookie jar breaks")
+	_check(not room.has_vase, "what breaks there breaks")
 	HeistFloor.map = HeistMap.all()[0]
 
 

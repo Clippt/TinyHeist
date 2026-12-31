@@ -241,6 +241,8 @@ func _paint_cage_time(canvas: CanvasItem, seconds: int, part: float, hurry: bool
 
 ## A button to hold, with a gold ring that fills up.
 func _show_hold(id: String, center: Vector2, done: float, words: String, device: int, shake := false) -> void:
+	# Never behind the message at the top.
+	center.y = maxf(center.y, 302)
 	var button := "Arrows" if shake else button_for(device)
 	var part := _part(Layer.HELP, id)
 	var key := [button, words, ceili(done * 60)]

@@ -8,11 +8,19 @@ const PLACES := {
 	"ring": [Vector2.ZERO],
 	"watch": [Vector2(-1.3, 0), Vector2(1.3, 0)],
 	"spoon": [Vector2(-1.3, 0), Vector2(1.3, 0)],
+	"brush": [Vector2(-1.3, 0), Vector2(1.3, 0)],
+	"key": [Vector2(-1.3, 0), Vector2(1.3, 0)],
+	"carrot": [Vector2(-1.3, 0), Vector2(1.3, 0)],
 	"phone": [Vector2(-1.15, -1.32), Vector2(1.15, -1.32), Vector2(-1.15, 1.32), Vector2(1.15, 1.32)],
 	"cheese": [Vector2(-1.15, -1.32), Vector2(1.15, -1.32), Vector2(-1.15, 1.32), Vector2(1.15, 1.32)],
+	"duck": [Vector2(-1.15, -1.32), Vector2(1.15, -1.32), Vector2(-1.15, 1.32), Vector2(1.15, 1.32)],
+	"jewels": [Vector2(-1.15, -1.32), Vector2(1.15, -1.32), Vector2(-1.15, 1.32), Vector2(1.15, 1.32)],
+	"can": [Vector2(-1.15, -1.32), Vector2(1.15, -1.32), Vector2(-1.15, 1.32), Vector2(1.15, 1.32)],
 }
-const REST_HEIGHT := {"coin": 0.12, "ring": 0.38, "watch": 0.22, "spoon": 0.24, "phone": 0.18, "cheese": 0.24}
-const HELD_HEIGHT := {"coin": 0.74, "ring": 0.86, "watch": 0.70, "spoon": 0.72, "phone": 0.72, "cheese": 0.62}
+const REST_HEIGHT := {"coin": 0.12, "ring": 0.38, "watch": 0.22, "spoon": 0.24, "brush": 0.2, "key": 0.2, "carrot": 0.32,
+	"phone": 0.18, "cheese": 0.24, "duck": 0.28, "jewels": 0.24, "can": 0.26}
+const HELD_HEIGHT := {"coin": 0.74, "ring": 0.86, "watch": 0.70, "spoon": 0.72, "brush": 0.72, "key": 0.72, "carrot": 0.72,
+	"phone": 0.72, "cheese": 0.62, "duck": 0.62, "jewels": 0.62, "can": 0.62}
 
 var kind := "coin"
 var at := Vector2.ZERO

@@ -56,7 +56,7 @@ func _build_mesh(path: String, model: String) -> void:
 	arrays[Mesh.ARRAY_VERTEX] = points
 	arrays[Mesh.ARRAY_INDEX] = index
 	var flags := 0
-	if model not in ["room", "kitchen"]:
+	if model not in ["room", "kitchen", "bathroom", "bedroom", "garden"]:
 		arrays[Mesh.ARRAY_NORMAL] = normals
 		arrays[Mesh.ARRAY_COLOR] = colors
 		arrays[Mesh.ARRAY_TEX_UV] = masks

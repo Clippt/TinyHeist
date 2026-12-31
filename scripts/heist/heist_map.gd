@@ -9,7 +9,7 @@ var title := ""
 var picture := ""
 var small_picture := ""
 var mesh := ""
-## Above 1 the giant sleeps lighter: every noise counts for more.
+## Above 1 the giant sleeps lighter: every noise counts for more. Below 1 it counts for less.
 var noise := 1.0
 
 var hole := Vector2.ZERO
@@ -68,7 +68,7 @@ var lamp_colors: Array[Vector3] = []
 
 static func all() -> Array[HeistMap]:
 	if _all.is_empty():
-		_all = [_living_room(), _kitchen()]
+		_all = [_living_room(), _kitchen(), _bathroom(), _bedroom(), _garden()]
 	return _all
 
 
@@ -184,4 +184,162 @@ static func _kitchen() -> HeistMap:
 	map.table_coins = [Vector2(1.0, 4.6), Vector2(4.4, 6.8)]
 	map.lamps = [Vector4(4, 13.5, -8, 24), Vector4(-17.6, 3.2, -8.6, 13), Vector4(12.5, 1.8, -15.5, 12)]
 	map.lamp_colors = [Vector3(2.3, 1.45, 0.7), Vector3(3.4, 1.3, 0.35), Vector3(3.2, 1.6, 0.5)]
+	return map
+
+
+static func _bathroom() -> HeistMap:
+	var map := HeistMap.new()
+	map.title = "Bathroom"
+	map.picture = "res://assets/heist/bathroom.webp"
+	map.small_picture = "res://assets/heist/bathroom_small.webp"
+	map.mesh = "res://assets/heist/models/bathroom.res"
+	map.noise = 1.1
+	map.hole = Vector2(12.8, 14)
+	map.starts = [Vector2(11.6, 11.6), Vector2(14.0, 11.6), Vector2(11.5, 9.9), Vector2(14.5, 9.9)]
+	map.chair = Vector2(-6.5, 7.7)
+	map.chair_front = Vector2(-6.5, 3.7)
+	map.stops = [
+		[Vector2(8.0, -4.6), Vector2(12.2, -5.8)],
+		[Vector2(-6.2, -4.8), Vector2(-11.0, -5.6)],
+		[Vector2(13.4, 8.4), Vector2(17.5, 9.5)],
+		[Vector2(-3.0, 1.6), Vector2(2.6, -4.2)],
+		[Vector2(-12.8, 6.0), Vector2(-12.6, 11.0)],
+	]
+	map.peek = [Vector2(7.1, -0.2), Vector2(7.1, 5.4)]
+	map.cage = Vector2(0.6, 11.65)
+	map.cage_stand = Vector2(0.4, 7.6)
+	# The towels and the toilet, the bath and the shelf.
+	map.boxes = [Rect2(-11.1, 5.6, 9.2, 12), Rect2(-34, 8.4, 20, 8), Rect2(15.9, 3.2, 20, 4.1)]
+	# The paper rolls, the washing and the foot of the basin.
+	map.rounds = [Vector3(-9.6, -2.8, 1.35), Vector3(2.6, -1.8, 1.3), Vector3(12.2, -2.8, 1.75), Vector3(17.6, 13.2, 1.1)]
+	map.vase = Vector3(-12.4, 2.4, 0.95)
+	map.vase_model = "jug"
+	map.boards = [Vector2(12.6, 7.4), Vector2(8.4, 10.2), Vector2(-9.4, -0.4), Vector2(6.4, 0.6), Vector2(-1.6, -4.4)]
+	map.board_size = Vector2(2.3, 1.5)
+	map.board_model = "puddle"
+	map.board_word = "Splash!"
+	map.table = Rect2(3.6, 3.4, 7.0, 3.9)
+	map.table_leg = Vector2(0.55, 0.55)
+	map.table_box = Rect2(0, 5.75, 6.35, 8)
+	map.table_round = Vector3(7.35, 6.5, 0.52)
+	map.ropes = [Vector2(5.4, 2.92), Vector2(11.08, 5.1)]
+	map.rope_ways = [Vector2(0, 1), Vector2(-1, 0)]
+	map.pair_kind = "brush"
+	map.team_kind = "duck"
+	map.coins = [
+		Vector2(10.0, 11.4), Vector2(4.4, 9.6), Vector2(7.0, 5.0), Vector2(0.6, 3.6), Vector2(-4.4, 0.4), Vector2(13.4, 1.0),
+		Vector2(8.6, -2.0), Vector2(0.6, -3.6), Vector2(-12.6, 9.6), Vector2(-14.4, 0.4),
+		Vector2(17.6, 9.4), Vector2(10.4, -5.6), Vector2(-6.4, -5.2), Vector2(5.4, -5.4), Vector2(-11.6, -4.8), Vector2(4.6, 12.0),
+	]
+	map.pairs = [Vector2(-2.0, 1.6), Vector2(9.6, 0.9), Vector2(5.6, -3.4)]
+	map.team = Vector2(-5.4, -2.0)
+	map.ring = Vector2(8.9, 6.4)
+	map.table_coins = [Vector2(4.4, 4.4), Vector2(9.8, 4.4)]
+	map.lamps = [Vector4(9, 13, -8.5, 25), Vector4(12.8, 1.8, -15.5, 12), Vector4(-13, 12, -4, 26)]
+	map.lamp_colors = [Vector3(2.1, 1.5, 0.85), Vector3(3.2, 1.6, 0.5), Vector3(0.9, 1.0, 1.3)]
+	return map
+
+
+static func _bedroom() -> HeistMap:
+	var map := HeistMap.new()
+	map.title = "Bedroom"
+	map.picture = "res://assets/heist/bedroom.webp"
+	map.small_picture = "res://assets/heist/bedroom_small.webp"
+	map.mesh = "res://assets/heist/models/bedroom.res"
+	map.hole = Vector2(-6, 14)
+	map.starts = [Vector2(-7.2, 11.6), Vector2(-4.8, 11.6), Vector2(-7.4, 9.9), Vector2(-4.4, 9.9)]
+	map.chair = Vector2(7.5, 7.7)
+	map.chair_front = Vector2(7.5, 3.7)
+	map.stops = [
+		[Vector2(-10.8, 8.7), Vector2(-14.5, 8.8)],
+		[Vector2(4.6, -4.9), Vector2(8.0, -6.2)],
+		[Vector2(-3.2, -2.2), Vector2(-7.4, -5.4)],
+		[Vector2(-11.6, -0.6), Vector2(-12.5, -4.5)],
+		[Vector2(10.4, -1.0), Vector2(12.4, -3.4)],
+	]
+	map.peek = [Vector2(-11.6, -0.3), Vector2(-11.6, 5.0)]
+	map.cage = Vector2(-1.0, 11.65)
+	map.cage_stand = Vector2(-1.6, 7.6)
+	# The wardrobe, the bed and the cushions.
+	map.boxes = [Rect2(-34, 10.2, 20.2, 6), Rect2(0.8, 5.0, 40, 12), Rect2(12.0, 1.2, 20, 4.5)]
+	# The teddy bear and the ball of wool.
+	map.rounds = [Vector3(-7.4, -3.0, 1.5), Vector3(8.0, -3.2, 1.3)]
+	map.vase = Vector3(-3.4, 3.2, 1.05)
+	map.vase_model = "piggy"
+	map.boards = [Vector2(-9.8, 8.6), Vector2(-5.2, 7.4), Vector2(11.9, -0.6), Vector2(-14.6, 1.2), Vector2(3.0, -6.15)]
+	map.board_size = Vector2(2.5, 0.84)
+	map.board_model = "board"
+	map.board_word = "Creak!"
+	map.table = Rect2(-15.2, 3.2, 7.2, 4.0)
+	map.table_leg = Vector2(0.55, 0.55)
+	map.table_box = Rect2(-19, 5.5, 7.15, 8)
+	map.table_round = Vector3(-9.1, 6.3, 0.55)
+	map.ropes = [Vector2(-12.6, 2.72), Vector2(-7.52, 4.6)]
+	map.rope_ways = [Vector2(0, 1), Vector2(-1, 0)]
+	map.pair_kind = "key"
+	map.team_kind = "jewels"
+	map.coins = [
+		Vector2(-9.4, 11.6), Vector2(-11.6, 9.4), Vector2(-1.4, 5.4), Vector2(-10.4, 1.4), Vector2(-4.8, -0.6), Vector2(-0.6, -2.2),
+		Vector2(5.0, 1.6), Vector2(10.6, 2.8), Vector2(10.4, -4.8), Vector2(-10.6, -5.0),
+		Vector2(-2.6, -5.2), Vector2(5.4, -5.4), Vector2(-15.0, 8.8), Vector2(-10.8, 5.0), Vector2(-5.0, 8.6), Vector2(2.6, 3.6),
+	]
+	map.pairs = [Vector2(0.4, 0.8), Vector2(-11.4, -2.0), Vector2(6.6, -0.4)]
+	map.team = Vector2(2.2, -3.6)
+	map.ring = Vector2(-10.6, 6.4)
+	map.table_coins = [Vector2(-14.2, 4.2), Vector2(-9.6, 4.6)]
+	map.lamps = [Vector4(-9.1, 6.6, -5.6, 19), Vector4(-6, 1.8, -15.5, 12), Vector4(9, 13, -3, 26)]
+	map.lamp_colors = [Vector3(3.2, 1.7, 0.65), Vector3(3.2, 1.6, 0.5), Vector3(1.1, 0.8, 0.75)]
+	return map
+
+
+static func _garden() -> HeistMap:
+	var map := HeistMap.new()
+	map.title = "Garden"
+	map.picture = "res://assets/heist/garden.webp"
+	map.small_picture = "res://assets/heist/garden_small.webp"
+	map.mesh = "res://assets/heist/models/garden.res"
+	map.noise = 0.85
+	map.hole = Vector2(0, 14)
+	map.starts = [Vector2(-1.2, 11.6), Vector2(1.2, 11.6), Vector2(-1.6, 9.9), Vector2(1.6, 9.9)]
+	map.chair = Vector2(9.5, 7.7)
+	map.chair_front = Vector2(9.5, 3.7)
+	map.stops = [
+		[Vector2(-5.4, 10.2), Vector2(-11.0, 9.2)],
+		[Vector2(-8.6, -4.6), Vector2(-12.6, -5.4)],
+		[Vector2(8.4, -4.6), Vector2(11.0, -5.8)],
+		[Vector2(16.8, 6.2), Vector2(17.6, 11.5)],
+		[Vector2(2.2, -4.0), Vector2(5.6, -4.6)],
+	]
+	map.peek = [Vector2(-7.6, 0.2), Vector2(-7.6, 5.6)]
+	map.cage = Vector2(13.2, 0.9)
+	map.cage_stand = Vector2(9.4, 2.4)
+	# The bench, the hedge, the logs, and one that closes the gap between the cage and the logs.
+	map.boxes = [Rect2(4.9, 5.9, 9.2, 12), Rect2(-36, 10.4, 28.6, 6), Rect2(10.9, -4.6, 20, 2.8), Rect2(11.4, -4.5, 20, 4.5)]
+	# The flower pot, the tree stump and the lantern.
+	map.rounds = [Vector3(-12.6, -2.6, 1.45), Vector3(5.6, -1.8, 1.35), Vector3(16.8, 9.8, 0.8)]
+	map.vase = Vector3(2.9, 3.4, 0.95)
+	map.vase_model = "pot"
+	map.boards = [Vector2(-5.6, 9.0), Vector2(3.0, 8.6), Vector2(-6.2, 0.6), Vector2(2.6, -5.6), Vector2(-13.6, 3.0)]
+	map.board_size = Vector2(2.0, 1.4)
+	map.board_model = "twigs"
+	map.board_word = "Snap!"
+	map.table = Rect2(-11.4, 3.8, 7.6, 4.2)
+	map.table_leg = Vector2(0.55, 0.55)
+	map.table_box = Rect2(-15, 6.3, 6.55, 8)
+	map.table_round = Vector3(-4.75, 7.15, 0.5)
+	map.ropes = [Vector2(-9.6, 3.32), Vector2(-3.32, 5.4)]
+	map.rope_ways = [Vector2(0, 1), Vector2(-1, 0)]
+	map.pair_kind = "carrot"
+	map.team_kind = "can"
+	map.coins = [
+		Vector2(-3.0, 11.8), Vector2(3.4, 11.2), Vector2(-13.6, 9.0), Vector2(-7.2, 5.8), Vector2(-1.8, 3.4), Vector2(-11.0, 1.0),
+		Vector2(-9.0, -5.4), Vector2(-3.0, -3.0), Vector2(1.0, 1.8), Vector2(5.4, -5.2),
+		Vector2(8.2, 1.0), Vector2(8.6, -2.8), Vector2(15.8, 8.0), Vector2(17.8, 7.0), Vector2(11.4, 4.4), Vector2(-2.2, -5.6),
+	]
+	map.pairs = [Vector2(-3.6, 1.2), Vector2(6.2, 2.4), Vector2(-0.6, -1.4)]
+	map.team = Vector2(-6.4, -2.8)
+	map.ring = Vector2(-6.6, 7.0)
+	map.table_coins = [Vector2(-10.6, 4.8), Vector2(-5.4, 5.0)]
+	map.lamps = [Vector4(16.8, 7.8, -8.6, 24), Vector4(0, 1.8, -15.5, 12), Vector4(-12, 12, -2, 28)]
+	map.lamp_colors = [Vector3(3.2, 1.8, 0.7), Vector3(3.2, 1.6, 0.5), Vector3(0.55, 0.7, 1.3)]
 	return map
