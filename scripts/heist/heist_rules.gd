@@ -18,7 +18,15 @@ const REACH := 1.0
 # --- Loot: how many thieves it needs, what it is worth, and how fast that many carry it
 const LOOT := {
 	"coin": {needs = 1, value = 10, speed = 0.0, radius = 0.35},
+	"cookie": {needs = 1, value = 10, speed = 0.0, radius = 0.35},
+	"soap": {needs = 1, value = 10, speed = 0.0, radius = 0.35},
+	"sock": {needs = 1, value = 10, speed = 0.0, radius = 0.35},
+	"berry": {needs = 1, value = 10, speed = 0.0, radius = 0.35},
 	"ring": {needs = 1, value = 150, speed = 0.0, radius = 0.4},
+	"trophy": {needs = 1, value = 150, speed = 0.0, radius = 0.4},
+	"cupcake": {needs = 1, value = 150, speed = 0.0, radius = 0.4},
+	"perfume": {needs = 1, value = 150, speed = 0.0, radius = 0.4},
+	"apple": {needs = 1, value = 150, speed = 0.0, radius = 0.4},
 	"watch": {needs = 2, value = 200, speed = 2.8, radius = 0.95},
 	"spoon": {needs = 2, value = 200, speed = 2.8, radius = 0.95},
 	"brush": {needs = 2, value = 200, speed = 2.8, radius = 0.95},

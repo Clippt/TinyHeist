@@ -2,12 +2,16 @@ class_name HeistResult
 extends CanvasLayer
 ## What the team stole, shown in the den behind the mouse hole.
 
-const NAMES := {"coin": "Coins", "ring": "Ring", "watch": "Watches", "phone": "Phone", "spoon": "Spoons", "cheese": "Cheese",
+const NAMES := {"coin": "Coins", "cookie": "Cookies", "soap": "Soap", "sock": "Socks", "berry": "Berries",
+	"trophy": "Trophy", "cupcake": "Cupcake", "perfume": "Perfume", "ring": "Ring", "apple": "Apple",
+	 "watch": "Watches", "phone": "Phone", "spoon": "Spoons", "cheese": "Cheese",
 	"brush": "Brushes", "duck": "Duck", "key": "Keys", "jewels": "Jewels", "carrot": "Carrots", "can": "Can"}
 const DEN_LAMPS: Array[Vector4] = [Vector4(-5, 4, 1, 14), Vector4(5, 5, 0, 14), Vector4(0, 6.5, -3.5, 9)]
 const DEN_COLORS: Array[Vector3] = [Vector3(2.4, 1.4, 0.5), Vector3(2.2, 1.2, 0.45), Vector3(1.6, 1.0, 0.5)]
 
 var _figures: Array[HeistFigure] = []
+## Kept, because a picture is only drawn after its turn.
+var _pictures := {}
 
 var _happy := true
 var _heist: Heist
@@ -113,6 +117,12 @@ func _draw_panel() -> void:
 
 
 func _draw_icon(kind: String, center: Vector2) -> void:
+	var picture := "res://assets/heist/loot_%s.webp" % kind
+	if ResourceLoader.exists(picture):
+		if not _pictures.has(kind):
+			_pictures[kind] = load(picture)
+		_panel.draw_texture_rect(_pictures[kind], Rect2(center - Vector2(32, 32), Vector2(64, 64)), false)
+		return
 	match kind:
 		"coin":
 			HeistHud.draw_coin(_panel, center, 29)

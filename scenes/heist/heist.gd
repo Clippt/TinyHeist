@@ -622,13 +622,13 @@ func finish(reason: End) -> void:
 
 func _add_loot() -> void:
 	for at in map.coins.slice(0, HeistRules.COINS + HeistRules.COINS_EACH * thieves.size()):
-		_add_one("coin", at)
+		_add_one(map.small_kind, at)
 	for at in map.pairs.slice(0, 2 if thieves.size() < 3 else 3):
 		_add_one(map.pair_kind, at)
 	_add_one(map.team_kind, map.team)
-	_add_one("ring", map.ring, true)
+	_add_one(map.treasure_kind, map.treasure, true)
 	for at in map.table_coins:
-		_add_one("coin", at, true)
+		_add_one(map.small_kind, at, true)
 	for i in map.ropes.size():
 		_add_model("rope", HeistFloor.spot(map.ropes[i] + map.rope_ways[i] * 0.48)).rotation.y = (-map.rope_ways[i]).angle()
 	for at in map.boards:

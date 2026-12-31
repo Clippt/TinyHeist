@@ -6,6 +6,14 @@ extends Node3D
 const PLACES := {
 	"coin": [Vector2.ZERO],
 	"ring": [Vector2.ZERO],
+	"cookie": [Vector2.ZERO],
+	"soap": [Vector2.ZERO],
+	"sock": [Vector2.ZERO],
+	"berry": [Vector2.ZERO],
+	"trophy": [Vector2.ZERO],
+	"cupcake": [Vector2.ZERO],
+	"perfume": [Vector2.ZERO],
+	"apple": [Vector2.ZERO],
 	"watch": [Vector2(-1.3, 0), Vector2(1.3, 0)],
 	"spoon": [Vector2(-1.3, 0), Vector2(1.3, 0)],
 	"brush": [Vector2(-1.3, 0), Vector2(1.3, 0)],
@@ -17,9 +25,13 @@ const PLACES := {
 	"jewels": [Vector2(-1.15, -1.32), Vector2(1.15, -1.32), Vector2(-1.15, 1.32), Vector2(1.15, 1.32)],
 	"can": [Vector2(-1.15, -1.32), Vector2(1.15, -1.32), Vector2(-1.15, 1.32), Vector2(1.15, 1.32)],
 }
-const REST_HEIGHT := {"coin": 0.12, "ring": 0.38, "watch": 0.22, "spoon": 0.24, "brush": 0.2, "key": 0.2, "carrot": 0.32,
+const REST_HEIGHT := {"coin": 0.12, "cookie": 0.12, "soap": 0.2, "sock": 0.2, "berry": 0.36,
+	"trophy": 0.48, "cupcake": 0.44, "perfume": 0.42, "apple": 0.42,
+	"ring": 0.38, "watch": 0.22, "spoon": 0.24, "brush": 0.2, "key": 0.2, "carrot": 0.32,
 	"phone": 0.18, "cheese": 0.24, "duck": 0.28, "jewels": 0.24, "can": 0.26}
-const HELD_HEIGHT := {"coin": 0.74, "ring": 0.86, "watch": 0.70, "spoon": 0.72, "brush": 0.72, "key": 0.72, "carrot": 0.72,
+const HELD_HEIGHT := {"coin": 0.74, "cookie": 0.76, "soap": 0.76, "sock": 0.76, "berry": 0.76,
+	"trophy": 0.9, "cupcake": 0.9, "perfume": 0.9, "apple": 0.9,
+	"ring": 0.86, "watch": 0.70, "spoon": 0.72, "brush": 0.72, "key": 0.72, "carrot": 0.72,
 	"phone": 0.72, "cheese": 0.62, "duck": 0.62, "jewels": 0.62, "can": 0.62}
 
 var kind := "coin"
@@ -53,7 +65,7 @@ func rules() -> Dictionary:
 
 
 func is_big() -> bool:
-	return kind not in ["coin", "ring"]
+	return rules().needs > 1
 
 
 func hands() -> int:

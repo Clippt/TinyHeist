@@ -3,7 +3,8 @@ extends SceneTree
 ## Run: godot --headless --path . -s tools/build_heist_models.gd -- <folder with .bin and .clips files>
 
 const OUT := "res://assets/heist/models/"
-const FIGURES: Array[String] = ["t0", "t1", "t2", "t3", "t4", "t5", "t6", "giant"]
+const FIGURES: Array[String] = ["t0", "t1", "t2", "t3", "t4", "t5", "t6",
+	"giant", "giant_lounge", "giant_chef", "giant_bath", "giant_garden"]
 const NUMBERS := 14
 
 

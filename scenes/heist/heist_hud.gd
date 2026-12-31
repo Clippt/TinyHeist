@@ -9,11 +9,7 @@ const TROUGH := Rect2(800, 68, 390, 36)
 const HUNT_BACK := Color("7e1620", 0.94)
 const HUNT_EDGE := Color("ff6a5c")
 const DARK := Color("0d1030")
-const FACES := {
-	asleep = preload("res://assets/heist/giant_gs.webp"),
-	stirring = preload("res://assets/heist/giant_gw.webp"),
-	awake = preload("res://assets/heist/giant_gh.webp"),
-}
+const FACES := {asleep = "gs", stirring = "gw", awake = "gh"}
 
 ## From back to front.
 enum Layer { RINGS, ROOM, NAMES, HELP, BAR, FACE }
@@ -22,6 +18,8 @@ var heist: Heist
 var score_shown := 0.0
 
 var _score_pop := 0.0
+## The giant dressed for this room.
+var _faces := {}
 ## Things that rise and fade: words, where, color, age.
 var _pops: Array[Dictionary] = []
 ## Rings on the floor that show noise: where, size, age.
@@ -43,6 +41,8 @@ func pop_score() -> void:
 
 
 func _ready() -> void:
+	for face: String in FACES:
+		_faces[face] = load("res://assets/heist/%s_%s.webp" % [HeistFloor.map.giant, FACES[face]])
 	for layer in Layer.values():
 		var holder := Node2D.new()
 		add_child(holder)
@@ -87,7 +87,7 @@ func _show_everything() -> void:
 		var loot := heist.loot[i]
 		if loot.is_big() and not loot.stolen:
 			_show_needs(loot, i)
-		elif loot.kind == "ring" and loot.hands() == 0 and not loot.stolen:
+		elif loot.kind == heist.map.treasure_kind and loot.hands() == 0 and not loot.stolen:
 			_show_worth(loot, i)
 	_show_giant_signs()
 	for thief in heist.thieves:
@@ -410,5 +410,5 @@ func _paint_face(canvas: CanvasItem, face: String, edge: Color) -> void:
 		var way := Vector2.from_angle(TAU * i / 48)
 		points.append(way * 54.0)
 		places.append(Vector2(0.5, 0.5) + way * 0.5)
-	canvas.draw_colored_polygon(points, Color.WHITE, places, FACES[face])
+	canvas.draw_colored_polygon(points, Color.WHITE, places, _faces[face])
 	canvas.draw_circle(Vector2.ZERO, 54.0, edge, false, 7, true)

@@ -11,6 +11,8 @@ var small_picture := ""
 var mesh := ""
 ## Above 1 the giant sleeps lighter: every noise counts for more. Below 1 it counts for less.
 var noise := 1.0
+## The giant in the clothes it wears here.
+var giant := "giant"
 
 var hole := Vector2.ZERO
 ## Where the thieves start, in front of the mouse hole.
@@ -51,14 +53,16 @@ var table_round := Vector3.ZERO
 var ropes: Array[Vector2] = []
 var rope_ways: Array[Vector2] = []
 
-## Loot for two, and loot for four.
+## Small loot, the treasure on the table, loot for two and loot for four.
+var small_kind := "coin"
+var treasure_kind := ""
 var pair_kind := ""
 var team_kind := ""
 var coins: Array[Vector2] = []
 var pairs: Array[Vector2] = []
 var team := Vector2.ZERO
 ## On the table, only for those who climb up.
-var ring := Vector2.ZERO
+var treasure := Vector2.ZERO
 var table_coins: Array[Vector2] = []
 
 ## Lamps: position and reach, then colour. They light the figures like the picture.
@@ -79,7 +83,7 @@ func next() -> HeistMap:
 
 ## What can be stolen here, in the order the result shows it.
 func kinds() -> Array[String]:
-	return ["coin", "ring", pair_kind, team_kind]
+	return [small_kind, treasure_kind, pair_kind, team_kind]
 
 
 static func _living_room() -> HeistMap:
@@ -88,6 +92,7 @@ static func _living_room() -> HeistMap:
 	map.picture = "res://assets/heist/room.webp"
 	map.small_picture = "res://assets/heist/room_small.webp"
 	map.mesh = "res://assets/heist/models/room.res"
+	map.giant = "giant_lounge"
 	map.hole = Vector2(-13, 14)
 	map.starts = [Vector2(-14.2, 11.6), Vector2(-11.8, 11.6), Vector2(-14.6, 9.9), Vector2(-11.4, 9.9)]
 	map.chair = Vector2(8, 7.7)
@@ -118,6 +123,7 @@ static func _living_room() -> HeistMap:
 	map.table_round = Vector3(-2.4, 8.35, 0.55)
 	map.ropes = [Vector2(-5.0, 4.62), Vector2(-0.62, 6.3)]
 	map.rope_ways = [Vector2(0, 1), Vector2(-1, 0)]
+	map.treasure_kind = "trophy"
 	map.pair_kind = "watch"
 	map.team_kind = "phone"
 	map.coins = [
@@ -127,7 +133,7 @@ static func _living_room() -> HeistMap:
 	]
 	map.pairs = [Vector2(-3.4, 0.6), Vector2(9.0, 0.4), Vector2(-2.6, -5.0)]
 	map.team = Vector2(5.4, -1.9)
-	map.ring = Vector2(-3.3, 7.3)
+	map.treasure = Vector2(-3.3, 7.3)
 	map.table_coins = [Vector2(-6.7, 5.7), Vector2(-1.8, 7.0)]
 	map.lamps = [Vector4(15.2, 10, -8.5, 26), Vector4(-13, 1.8, -15.5, 12), Vector4(-3, 13, -10, 30)]
 	map.lamp_colors = [Vector3(2.6, 1.5, 0.65), Vector3(3.2, 1.6, 0.5), Vector3(0.35, 0.5, 1.2)]
@@ -141,6 +147,7 @@ static func _kitchen() -> HeistMap:
 	map.small_picture = "res://assets/heist/kitchen_small.webp"
 	map.mesh = "res://assets/heist/models/kitchen.res"
 	map.noise = 1.2
+	map.giant = "giant_chef"
 	map.hole = Vector2(12.5, 14)
 	map.starts = [Vector2(11.3, 11.6), Vector2(13.7, 11.6), Vector2(11.2, 9.9), Vector2(14.2, 9.9)]
 	map.chair = Vector2(-7.5, 7.7)
@@ -171,6 +178,8 @@ static func _kitchen() -> HeistMap:
 	map.table_round = Vector3(6.9, 6.75, 0.45)
 	map.ropes = [Vector2(2.2, 3.12), Vector2(8.28, 5.3)]
 	map.rope_ways = [Vector2(0, 1), Vector2(-1, 0)]
+	map.small_kind = "cookie"
+	map.treasure_kind = "cupcake"
 	map.pair_kind = "spoon"
 	map.team_kind = "cheese"
 	map.coins = [
@@ -180,7 +189,7 @@ static func _kitchen() -> HeistMap:
 	]
 	map.pairs = [Vector2(-5.0, 1.4), Vector2(9.4, 1.2), Vector2(2.4, -5.6)]
 	map.team = Vector2(-9.8, 0.9)
-	map.ring = Vector2(5.6, 6.5)
+	map.treasure = Vector2(5.6, 6.5)
 	map.table_coins = [Vector2(1.0, 4.6), Vector2(4.4, 6.8)]
 	map.lamps = [Vector4(4, 13.5, -8, 24), Vector4(-17.6, 3.2, -8.6, 13), Vector4(12.5, 1.8, -15.5, 12)]
 	map.lamp_colors = [Vector3(2.3, 1.45, 0.7), Vector3(3.4, 1.3, 0.35), Vector3(3.2, 1.6, 0.5)]
@@ -194,6 +203,7 @@ static func _bathroom() -> HeistMap:
 	map.small_picture = "res://assets/heist/bathroom_small.webp"
 	map.mesh = "res://assets/heist/models/bathroom.res"
 	map.noise = 1.1
+	map.giant = "giant_bath"
 	map.hole = Vector2(12.8, 14)
 	map.starts = [Vector2(11.6, 11.6), Vector2(14.0, 11.6), Vector2(11.5, 9.9), Vector2(14.5, 9.9)]
 	map.chair = Vector2(-6.5, 7.7)
@@ -224,6 +234,8 @@ static func _bathroom() -> HeistMap:
 	map.table_round = Vector3(7.35, 6.5, 0.52)
 	map.ropes = [Vector2(5.4, 2.92), Vector2(11.08, 5.1)]
 	map.rope_ways = [Vector2(0, 1), Vector2(-1, 0)]
+	map.small_kind = "soap"
+	map.treasure_kind = "perfume"
 	map.pair_kind = "brush"
 	map.team_kind = "duck"
 	map.coins = [
@@ -233,7 +245,7 @@ static func _bathroom() -> HeistMap:
 	]
 	map.pairs = [Vector2(-2.0, 1.6), Vector2(9.6, 0.9), Vector2(5.6, -3.4)]
 	map.team = Vector2(-5.4, -2.0)
-	map.ring = Vector2(8.9, 6.4)
+	map.treasure = Vector2(8.9, 6.4)
 	map.table_coins = [Vector2(4.4, 4.4), Vector2(9.8, 4.4)]
 	map.lamps = [Vector4(9, 13, -8.5, 25), Vector4(12.8, 1.8, -15.5, 12), Vector4(-13, 12, -4, 26)]
 	map.lamp_colors = [Vector3(2.1, 1.5, 0.85), Vector3(3.2, 1.6, 0.5), Vector3(0.9, 1.0, 1.3)]
@@ -276,6 +288,8 @@ static func _bedroom() -> HeistMap:
 	map.table_round = Vector3(-9.1, 6.3, 0.55)
 	map.ropes = [Vector2(-12.6, 2.72), Vector2(-7.52, 4.6)]
 	map.rope_ways = [Vector2(0, 1), Vector2(-1, 0)]
+	map.small_kind = "sock"
+	map.treasure_kind = "ring"
 	map.pair_kind = "key"
 	map.team_kind = "jewels"
 	map.coins = [
@@ -285,7 +299,7 @@ static func _bedroom() -> HeistMap:
 	]
 	map.pairs = [Vector2(0.4, 0.8), Vector2(-11.4, -2.0), Vector2(6.6, -0.4)]
 	map.team = Vector2(2.2, -3.6)
-	map.ring = Vector2(-10.6, 6.4)
+	map.treasure = Vector2(-10.6, 6.4)
 	map.table_coins = [Vector2(-14.2, 4.2), Vector2(-9.6, 4.6)]
 	map.lamps = [Vector4(-9.1, 6.6, -5.6, 19), Vector4(-6, 1.8, -15.5, 12), Vector4(9, 13, -3, 26)]
 	map.lamp_colors = [Vector3(3.2, 1.7, 0.65), Vector3(3.2, 1.6, 0.5), Vector3(1.1, 0.8, 0.75)]
@@ -299,6 +313,7 @@ static func _garden() -> HeistMap:
 	map.small_picture = "res://assets/heist/garden_small.webp"
 	map.mesh = "res://assets/heist/models/garden.res"
 	map.noise = 0.85
+	map.giant = "giant_garden"
 	map.hole = Vector2(0, 14)
 	map.starts = [Vector2(-1.2, 11.6), Vector2(1.2, 11.6), Vector2(-1.6, 9.9), Vector2(1.6, 9.9)]
 	map.chair = Vector2(9.5, 7.7)
@@ -329,6 +344,8 @@ static func _garden() -> HeistMap:
 	map.table_round = Vector3(-4.75, 7.15, 0.5)
 	map.ropes = [Vector2(-9.6, 3.32), Vector2(-3.32, 5.4)]
 	map.rope_ways = [Vector2(0, 1), Vector2(-1, 0)]
+	map.small_kind = "berry"
+	map.treasure_kind = "apple"
 	map.pair_kind = "carrot"
 	map.team_kind = "can"
 	map.coins = [
@@ -338,7 +355,7 @@ static func _garden() -> HeistMap:
 	]
 	map.pairs = [Vector2(-3.6, 1.2), Vector2(6.2, 2.4), Vector2(-0.6, -1.4)]
 	map.team = Vector2(-6.4, -2.8)
-	map.ring = Vector2(-6.6, 7.0)
+	map.treasure = Vector2(-6.6, 7.0)
 	map.table_coins = [Vector2(-10.6, 4.8), Vector2(-5.4, 5.0)]
 	map.lamps = [Vector4(16.8, 7.8, -8.6, 24), Vector4(0, 1.8, -15.5, 12), Vector4(-12, 12, -2, 28)]
 	map.lamp_colors = [Vector3(3.2, 1.8, 0.7), Vector3(3.2, 1.6, 0.5), Vector3(0.55, 0.7, 1.3)]

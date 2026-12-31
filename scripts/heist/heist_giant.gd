@@ -59,7 +59,7 @@ var _switch_wait := 0.0
 
 
 func _ready() -> void:
-	figure.setup("giant")
+	figure.setup(HeistFloor.map.giant, "giant")
 	add_child(figure)
 	figure.play("sleep")
 	_show_pose(0.0, 0.0)

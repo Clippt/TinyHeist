@@ -350,8 +350,8 @@ func _test_climbing() -> void:
 
 func _test_table_loot() -> void:
 	await _start([0, 1])
-	var ring = _loot("ring")
-	_check(ring.up, "the ring lies on the table")
+	var ring = _loot("trophy")
+	_check(ring.up, "the trophy lies on the table")
 	var thief = _put(0, Vector2(ring.at.x, HeistFloor.map.table.position.y + 1.2))
 	thief.grabbing = true
 	_play(0.2)
@@ -370,7 +370,7 @@ func _test_table_loot() -> void:
 	_put(0, HeistFloor.map.hole - Vector2(0, 2.5))
 	thief.stick = Vector2(0, 1)
 	_play(1.0)
-	_check(ring.stolen and _heist.score == HeistRules.LOOT.ring.value, "at the mouse hole it counts")
+	_check(ring.stolen and _heist.score == HeistRules.LOOT.trophy.value, "at the mouse hole it counts")
 	thief = _on_table(0, Vector2(-1.8, 7.0))
 	thief.grabbing = true
 	_play(0.1)
@@ -621,6 +621,8 @@ func _test_room(way: Array) -> void:
 	var map = HeistFloor.map
 	var room = _heist.room
 	_check(_heist.map == map and _heist.stolen.has(map.team_kind), "the room opens")
+	_check(_heist.loot.all(func(thing) -> bool: return thing.kind in map.kinds() and ResourceLoader.exists(HeistFigure.MODELS + thing.kind + ".res")), "with its own loot")
+	_check(_heist.giant.figure.mesh == load(HeistFigure.MODELS + map.giant + ".res"), "and the giant dressed for it")
 	var giant = _heist.giant
 	for i in 4:
 		_put(i, map.hole + Vector2(0, 1))
@@ -629,7 +631,7 @@ func _test_room(way: Array) -> void:
 		free = free and HeistFloor.board_at(at) == -1 and room.push_out(at, 0.3).distance_to(at) < 0.01
 		free = free and absf(at.x) < HeistFloor.half_width(at.y) - 0.5
 	_check(free, "nothing starts on a loose tile, inside furniture or off the screen")
-	_check(HeistFloor.push_on_table(map.ring, 0.3).distance_to(map.ring) < 0.01, "the ring lies free on the table")
+	_check(HeistFloor.push_on_table(map.treasure, 0.3).distance_to(map.treasure) < 0.01, "the treasure lies free on the table")
 	var reached := true
 	for stop: Array in map.stops + [map.peek]:
 		giant.at = map.chair_front

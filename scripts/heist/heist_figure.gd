@@ -29,10 +29,11 @@ static func make_material(shader: Shader = preload("res://shaders/heist_figure.g
 	return material
 
 
-## [param model] is "t0" to "t6" for a thief or "giant".
-func setup(model: String) -> void:
+## [param model] is "t0" to "t6" for a thief or the giant in one of its outfits, which all
+## move like "giant".
+func setup(model: String, moves := model) -> void:
 	mesh = load(MODELS + model + ".res")
-	_clips = load(MODELS + model + "_clips.res")
+	_clips = load(MODELS + moves + "_clips.res")
 	_frames = _clips.frames()
 	material_override = make_material()
 	custom_aabb = AABB(Vector3(-9, -1, -9), Vector3(18, 14, 18))

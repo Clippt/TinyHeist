@@ -66,6 +66,24 @@ void fragment() {
 		} else { a = atan(rp.y - 0.35 * sign(rp.y), rp.x - 0.02); }
 		b = mix(b, vec3(0.86, 0.89, 0.96), smoothstep(0.5, 0.72, abs(sin(a * 5.0))) * 0.9);
 	}
+	if (kind == 21) { fuzz = 0.6; b *= 0.82 + 0.30 * noise(rp * 34.0); shine = 0.03; wrap = 0.3; } // Terry cloth.
+	if (kind >= 27 && kind <= 29) { // Check, knitted wool and denim, wrapped around the body, the arms and the legs.
+		float a, z = rp.z, turns = 11.0;
+		if (abs(rp.y) > 0.85 || rp.z < 1.2) {
+			turns = 5.0;
+			if (rp.z > 1.42 || abs(rp.y) > 0.85) {
+				vec3 ax = normalize(vec3(0.05, 0.80 * sign(rp.y), -0.88)); vec3 q = rp - vec3(0.0, 0.62 * sign(rp.y), 2.5);
+				z = dot(q, ax); q -= ax * z; vec3 e = cross(ax, vec3(1, 0, 0)); a = atan(dot(q, normalize(e)), q.x);
+			} else { a = atan(rp.y - 0.35 * sign(rp.y), rp.x - 0.02); }
+		} else { a = atan(rp.y, rp.x); }
+		fuzz = 0.35; wrap = 0.25; shine = 0.05;
+		if (kind == 27) { b = mix(vec3(0.90, 0.87, 0.78), b, 0.5 * smoothstep(-0.12, 0.12, sin(a * turns)) + 0.5 * smoothstep(-0.12, 0.12, sin(z * 16.0))); }
+		if (kind == 28) {
+			float u = fract(a * (turns < 6.0 ? 7.0 : 22.0) / PI * 2.0);
+			b *= 0.62 + 0.5 * sqrt(abs(sin((z * 17.0 + abs(u - 0.5) * 1.5) * PI))) * (0.7 + 0.3 * smoothstep(0.0, 0.18, u * (1.0 - u) * 2.0));
+		}
+		if (kind == 29) { b *= 0.80 + 0.22 * noise(rp * vec3(30.0, 30.0, 90.0)) + 0.10 * sin(a * turns * 7.0 + z * 60.0); }
+	}
 	if (kind == 2) { b *= 0.62 + 0.62 * (noise(vec3(rp.xy * 46.0, rp.z * 9.0)) * 0.6 + noise(vec3(rp.xy * 100.0, rp.z * 16.0)) * 0.4); fuzz = 0.5; wrap = 0.4; }
 	if (kind == 3) { wrap = 0.35; glow = vec3(0.55, 0.14, 0.08); shine = 0.22; rough = 0.48; }
 	if (kind == 4) { shine = 1.0; rough = 0.12; }
