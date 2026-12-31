@@ -147,11 +147,12 @@ func _show_needs(loot: HeistLoot, index: int) -> void:
 
 
 func _paint_needs(canvas: CanvasItem, needs: int, places: Array, width: float, value: int) -> void:
-	Paint.pill(canvas, Rect2(-width / 2, -28, width, 56), Color(Palette.INK, 0.9))
+	var shapes := Shapes.new().pill(Rect2(-width / 2, -28, width, 56), Color(Palette.INK, 0.9))
 	for i in needs:
 		var dot := Vector2(-width / 2 + 33 + i * 40, 0)
-		canvas.draw_circle(dot, 14, Thieves.COLORS[places[i]] if i < places.size() else Palette.INK_PALE, true, -1, true)
-		canvas.draw_circle(dot, 14, Color.WHITE, false, 3.5, true)
+		shapes.circle(dot, 15.75, Color.WHITE)
+		shapes.circle(dot, 12.25, Thieves.COLORS[places[i]] if i < places.size() else Palette.INK_PALE)
+	shapes.draw(canvas)
 	Paint.text(canvas, Rect2(-200, -28, width / 2 + 180, 56), str(value), 40, Palette.GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
@@ -183,8 +184,7 @@ func _show_name(thief: HeistThief) -> void:
 
 func _paint_name(canvas: CanvasItem, place: int) -> void:
 	canvas.draw_colored_polygon([Vector2(-11, 14), Vector2(11, 14), Vector2(0, 31)], Color.WHITE)
-	Paint.pill(canvas, Rect2(-37, -24, 74, 44), Color.WHITE)
-	Paint.pill(canvas, Rect2(-33, -20, 66, 36), Thieves.COLORS[place])
+	Shapes.new().pill(Rect2(-37, -24, 74, 44), Color.WHITE).pill(Rect2(-33, -20, 66, 36), Thieves.COLORS[place]).draw(canvas)
 	Paint.text(canvas, Rect2(-40, -21, 80, 36), "P%d" % (place + 1), 28, Thieves.TEXT_COLORS[place])
 
 
@@ -291,9 +291,8 @@ func _show_score() -> void:
 
 
 static func draw_coin(canvas: CanvasItem, center: Vector2, radius: float) -> void:
-	canvas.draw_circle(center + Vector2(0, radius * 0.1), radius, Color("a8650e"), true, -1, true)
-	canvas.draw_circle(center, radius, Palette.GOLD, true, -1, true)
-	canvas.draw_circle(center, radius * 0.74, Color("e89a1e"), false, radius * 0.13, true)
+	Shapes.new().circle(center + Vector2(0, radius * 0.1), radius, Color("a8650e")).circle(center, radius, Palette.GOLD) \
+			.circle(center, radius * 0.805, Color("e89a1e")).circle(center, radius * 0.675, Palette.GOLD).draw(canvas)
 	var star := PackedVector2Array()
 	for i in 10:
 		star.append(center + Vector2.from_angle(-PI / 2 + i * PI / 5) * radius * (0.46 if i % 2 == 0 else 0.2))
@@ -325,17 +324,19 @@ func _show_noise() -> void:
 
 
 func _paint_noise(canvas: CanvasItem) -> void:
-	Paint.pill(canvas, BAR, Color(Palette.INK, 0.88))
-	Paint.text(canvas, Rect2(BAR.position.x + 34, TOP, 200, 92), "Noise", 46, Palette.CREAM, HORIZONTAL_ALIGNMENT_LEFT)
-	Paint.pill(canvas, TROUGH, DARK)
+	var shapes := Shapes.new().pill(BAR, Color(Palette.INK, 0.88)).pill(TROUGH, DARK)
 	for i in BLOCKS:
-		Paint.pill(canvas, _block(i), Palette.INK_LIGHT, 7)
+		shapes.pill(_block(i), Palette.INK_LIGHT, 7)
+	shapes.draw(canvas)
+	Paint.text(canvas, Rect2(BAR.position.x + 34, TOP, 200, 92), "Noise", 46, Palette.CREAM, HORIZONTAL_ALIGNMENT_LEFT)
 
 
 func _paint_blocks(canvas: CanvasItem, filled: float) -> void:
+	var shapes := Shapes.new()
 	for i in ceili(filled):
 		var color := Palette.GREEN if i < 7 else Palette.GOLD if i < 11 else Palette.RED
-		Paint.pill(canvas, _block(i), Color(color, 0.35 + 0.65 * minf(filled - i, 1.0)), 7)
+		shapes.pill(_block(i), Color(color, 0.35 + 0.65 * minf(filled - i, 1.0)), 7)
+	shapes.draw(canvas)
 
 
 static func _block(i: int) -> Rect2:
@@ -347,10 +348,8 @@ func _show_hunt() -> void:
 	var left := heist.giant.hunt_left
 	var long := roundi(maxf(26, (TROUGH.size.x - 10) * left / HeistRules.HUNT_TIME))
 	_part(Layer.BAR, "hunt").show_as(true, Vector2.ZERO, func(canvas: CanvasItem) -> void:
-		Paint.pill(canvas, BAR.grow(5), HUNT_EDGE)
-		Paint.pill(canvas, BAR, HUNT_BACK.darkened(0.1))
-		Paint.text(canvas, Rect2(BAR.position.x + 36, TOP, 200, 92), "Hide!", 50, Palette.CREAM, HORIZONTAL_ALIGNMENT_LEFT)
-		Paint.pill(canvas, TROUGH, Color("3a0a12")))
+		Shapes.new().pill(BAR.grow(5), HUNT_EDGE).pill(BAR, HUNT_BACK.darkened(0.1)).pill(TROUGH, Color("3a0a12")).draw(canvas)
+		Paint.text(canvas, Rect2(BAR.position.x + 36, TOP, 200, 92), "Hide!", 50, Palette.CREAM, HORIZONTAL_ALIGNMENT_LEFT))
 	_part(Layer.BAR, "hunt_left").show_as(long, Vector2.ZERO, func(canvas: CanvasItem) -> void:
 		Paint.pill(canvas, Rect2(TROUGH.position + Vector2(5, 5), Vector2(long, 26)), HUNT_EDGE)
 		Paint.text(canvas, TROUGH, "%d s" % ceili(left), 34, Color.WHITE))

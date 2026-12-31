@@ -86,6 +86,21 @@ p { margin: 0; max-width: 46em; text-shadow: 0 2px 6px #0d1030; }
   look();
 }
 </script>
+<script>
+// For every picture the game asks the graphics chip if SCISSOR_TEST is on, and then has to wait
+// until the chip has caught up. On a laptop that took half of the time, so answer it from here.
+{
+  const SCISSOR_TEST = 0x0C11;
+  const gl = window.WebGL2RenderingContext && WebGL2RenderingContext.prototype;
+  if (gl) {
+    const { enable, disable, getParameter } = gl;
+    const on = new WeakSet();
+    gl.enable = function (what) { if (what === SCISSOR_TEST) on.add(this); enable.call(this, what); };
+    gl.disable = function (what) { if (what === SCISSOR_TEST) on.delete(this); disable.call(this, what); };
+    gl.getParameter = function (what) { return what === SCISSOR_TEST ? on.has(this) : getParameter.call(this, what); };
+  }
+}
+</script>
 <script src="game.js"></script>
 <script>
 {
