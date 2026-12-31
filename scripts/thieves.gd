@@ -16,15 +16,12 @@ const COLORS: Array[Color] = [Color("ff5a4e"), Color("3fa9f5"), Color("ffc93c"),
 const DARK_COLORS: Array[Color] = [Color("8e2419"), Color("174f86"), Color("7a5200"), Color("1b6a3c")]
 ## Readable on the player's own colour.
 const TEXT_COLORS: Array[Color] = [Color.WHITE, Color.WHITE, Palette.INK, Palette.INK]
-const PORTRAITS: Array[Texture2D] = [
-	preload("res://assets/lobby/pip.webp"),
-	preload("res://assets/lobby/bolt.webp"),
-	preload("res://assets/lobby/mochi.webp"),
-	preload("res://assets/lobby/tad.webp"),
-	preload("res://assets/lobby/monty.webp"),
-	preload("res://assets/lobby/juno.webp"),
-	preload("res://assets/lobby/dot.webp"),
-]
+## The pictures in the lobby: one sheet of 8 for standing, then 6 sheets of 8 for the hop.
+const PORTRAIT_SHEETS := 7
+
+
+static func portrait_path(thief: int, sheet: int) -> String:
+	return "res://assets/lobby/%s/%d.webp" % [NAMES[thief].to_lower(), sheet]
 
 
 ## What portrait.gdshader needs to dress a thief in a player's colour:

@@ -14,6 +14,10 @@ const HOP_TIME := 0.8
 ## Rest between hops while waiting for the others.
 const HOP_PAUSE := 1.3
 const CHANGE_TIME := 0.14
+const SHEET_FRAMES := 8
+## The hop is loaded after a thief has bounced in, one sheet at a time, so nothing stutters.
+const LOAD_WAIT := 0.4
+const LOAD_GAP := 0.05
 
 const ARROW_Y := 440.0
 const ARROW_RADIUS := 30.0
@@ -28,6 +32,10 @@ var _hop := 0.0
 ## 0 while standing, 1 with the arms up.
 var _arms_up := 0.0
 var _pop: Tween
+var _sheets: Array[Texture2D] = []
+var _load_wait := 0.0
+## The thieves standing, kept so that changing thief is instant.
+var _standing: Array[Texture2D] = []
 
 @onready var _portrait: Sprite2D = $Portrait
 @onready var _front: Control = $Front
@@ -35,6 +43,10 @@ var _pop: Tween
 
 func _ready() -> void:
 	pivot_offset = size / 2
+	# The two pictures it fades between differ for each card.
+	_portrait.material = _portrait.material.duplicate()
+	for thief in Thieves.NAMES.size():
+		_standing.append(load(Thieves.portrait_path(thief, 0)))
 	_breath = place * 0.23
 	_front.draw.connect(_draw_front)
 	_joined = Players.has_joined(place)
@@ -61,13 +73,20 @@ func refresh() -> void:
 func _show_thief() -> void:
 	_thief = Players.thief_at(place)
 	_portrait.visible = _joined
-	_portrait.texture = Thieves.PORTRAITS[_thief]
+	_sheets.assign([_standing[_thief]])
+	_load_wait = LOAD_WAIT
+	_arms_up = 0.0
+	_show(0, 1, 0.0)
 	_portrait.set_instance_shader_parameter("recolor", Thieves.recolor(_thief, place))
 
 
 func _process(delta: float) -> void:
+	if not _joined:
+		return
+	_load_hop(delta)
 	_breath = fmod(_breath + delta / BREATH_TIME, 1.0)
-	_arms_up = move_toward(_arms_up, 1.0 if _is_ready else 0.0, delta / CHANGE_TIME)
+	var can_hop := _sheets.size() == Thieves.PORTRAIT_SHEETS
+	_arms_up = move_toward(_arms_up, 1.0 if _is_ready and can_hop else 0.0, delta / CHANGE_TIME)
 	var breathing := (1.0 - absf(_breath * 2.0 - 1.0)) * (BREATH_FRAMES - 1)
 	if _arms_up == 0.0:
 		var frame := mini(int(breathing), BREATH_FRAMES - 2)
@@ -81,9 +100,20 @@ func _process(delta: float) -> void:
 		_show(HOP_START + frame % HOP_FRAMES, HOP_START + (frame + 1) % HOP_FRAMES, at - frame)
 
 
+func _load_hop(delta: float) -> void:
+	if _sheets.size() == Thieves.PORTRAIT_SHEETS:
+		return
+	_load_wait -= delta
+	if _load_wait <= 0.0 or _is_ready:
+		_load_wait = LOAD_GAP
+		_sheets.append(load(Thieves.portrait_path(_thief, _sheets.size())))
+
+
 func _show(frame_a: int, frame_b: int, blend: float) -> void:
-	_portrait.set_instance_shader_parameter("frame_a", float(frame_a))
-	_portrait.set_instance_shader_parameter("frame_b", float(frame_b))
+	_portrait.texture = _sheets[frame_a / SHEET_FRAMES]
+	_portrait.material.set_shader_parameter("sheet_b", _sheets[frame_b / SHEET_FRAMES])
+	_portrait.set_instance_shader_parameter("frame_a", float(frame_a % SHEET_FRAMES))
+	_portrait.set_instance_shader_parameter("frame_b", float(frame_b % SHEET_FRAMES))
 	_portrait.set_instance_shader_parameter("blend", blend)
 
 

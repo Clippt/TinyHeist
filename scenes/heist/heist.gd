@@ -24,6 +24,8 @@ const HOLE_REACH := 2.3
 const CAMERA_AT := Vector3(0, 13.5, 21)
 const CAMERA_TO := Vector3(0, 2.6, -2.6)
 const HINT_TIME := 14.0
+## The last step of _draw_simpler().
+const SIMPLEST := 4
 
 var room := HeistFloor.new()
 var thieves: Array[HeistThief] = []
@@ -47,9 +49,9 @@ var _red := 0.0
 var _vase: MeshInstance3D
 var _boards: Array[MeshInstance3D] = []
 var _shards: Array[Dictionary] = []
-## Frames a slow PC took too long for, and how often the picture was already made simpler.
-var _slow_time := 0.0
-var _simpler := 0
+## Counts pictures a second, to see if this PC keeps up.
+var _watched_time := 0.0
+var _watched_frames := 0
 var _sight_mesh := ImmediateMesh.new()
 
 @onready var camera: Camera3D = %Camera
@@ -84,7 +86,7 @@ func _ready() -> void:
 	Players.controller_lost.connect(_pause.wait_for_controller)
 	InputDevice.changed.connect(_refresh_hints)
 	_refresh_hints()
-	_warm_up()
+	_draw_simpler()
 	%Snore.play()
 	notice.say("Sneak in, grab the loot and bring it back to the mouse hole", 4.0)
 
@@ -95,39 +97,30 @@ func _exit_tree() -> void:
 	get_viewport().msaa_3d = Viewport.MSAA_4X
 
 
-## Draws everything once behind the floor, so nothing has to be prepared in the middle of a hunt.
-func _warm_up() -> void:
-	var nodes: Array[MeshInstance3D] = []
-	for shader: Shader in [preload("res://shaders/heist_glass.gdshader"), preload("res://shaders/heist_sight.gdshader"), preload("res://shaders/heist_hand_shadow.gdshader")]:
-		var node := MeshInstance3D.new()
-		node.mesh = PlaneMesh.new()
-		node.material_override = HeistFigure.make_material(shader)
-		node.position = Vector3(0, -1, 0)
-		add_child(node)
-		nodes.append(node)
-	for i in 3:
-		await get_tree().process_frame
-	for node in nodes:
-		node.queue_free()
-
-
 ## Smooth movement matters more than sharp edges, so a slow PC gets a simpler picture.
 func _keep_smooth() -> void:
-	if _simpler >= 3 or HeistRules.ROUND_TIME - time_left < 2.0:
+	var delta := get_process_delta_time()
+	# A single long frame is something loading, not a slow PC.
+	if Settings.simpler >= SIMPLEST or HeistRules.ROUND_TIME - time_left < 0.5 or delta > 0.25 or SceneChanger.busy:
 		return
-	_slow_time = _slow_time + get_process_delta_time() if Engine.get_frames_per_second() < 45 else 0.0
-	if _slow_time < 1.5:
+	_watched_time += delta
+	_watched_frames += 1
+	if _watched_time < 0.7:
 		return
-	_slow_time = 0.0
-	_simpler += 1
-	match _simpler:
-		1:
-			get_viewport().msaa_3d = Viewport.MSAA_DISABLED if OS.has_feature("web") else Viewport.MSAA_2X
-		2:
-			get_viewport().scaling_3d_scale = 0.75
-		3:
-			get_viewport().scaling_3d_scale = 0.6
-			get_viewport().msaa_3d = Viewport.MSAA_DISABLED
+	if _watched_frames / _watched_time < 45.0:
+		Settings.simpler += 1
+		_draw_simpler()
+	_watched_time = 0.0
+	_watched_frames = 0
+
+
+func _draw_simpler() -> void:
+	var view := get_viewport()
+	var level := Settings.simpler
+	var web := OS.has_feature("web")
+	view.msaa_3d = Viewport.MSAA_DISABLED if level >= 3 or (web and level >= 1) else (Viewport.MSAA_2X if web or level >= 1 else Viewport.MSAA_4X)
+	view.scaling_3d_scale = [1.0, 1.0, 0.75, 0.6, 0.5][level]
+	RenderingServer.directional_shadow_atlas_set_size(1024 if level >= 3 else (2048 if web or level >= 1 else 4096), true)
 
 
 func _input(event: InputEvent) -> void:

@@ -102,6 +102,9 @@ static func _name_in_browser(controller: int) -> String:
 	return str(gamepad.id) if gamepad else ""
 
 
-func _on_joy_connection_changed(controller: int, _connected: bool) -> void:
+func _on_joy_connection_changed(controller: int, connected: bool) -> void:
 	_playstation.erase(controller)
+	if connected:
+		kind = Kind.CONTROLLER
+		last_controller = controller
 	changed.emit()

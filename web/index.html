@@ -16,7 +16,8 @@ canvas { position: absolute; inset: 0; display: block; outline: none; touch-acti
 button { min-width: 260px; min-height: 64px; padding: 10px 36px; border: 5px solid #fff; border-radius: 40px; background: var(--gold); color: var(--ink); font: inherit; font-size: 26px; cursor: pointer; }
 button:disabled { background: var(--ink); border-color: #4a5190; color: var(--cream); cursor: default; }
 button:focus-visible { outline: 4px solid #57cc78; outline-offset: 4px; }
-p { margin: 0; max-width: 34em; text-shadow: 0 2px 6px #0d1030; }
+#pad:not(:empty) { padding: 8px 22px; border-radius: 24px; background: var(--ink); }
+p { margin: 0; max-width: 46em; text-shadow: 0 2px 6px #0d1030; }
 #bar { width: 260px; height: 12px; border-radius: 6px; background: var(--ink); overflow: hidden; }
 #fill { width: 0; height: 100%; background: var(--gold); }
 </style>
@@ -27,8 +28,64 @@ p { margin: 0; max-width: 34em; text-shadow: 0 2px 6px #0d1030; }
   <img src="logo.png" alt="Tiny Heist" width="760" height="450">
   <button id="start" disabled>Loading…</button>
   <div id="bar"><div id="fill"></div></div>
+  <p id="pad" role="status"></p>
   <p id="help">Controller: D-pad or stick to move, A to select, B to go back.<br>In the heist: push the stick a little to sneak, fully to run, and hold A to grab.<br>Keyboard: W, A, S, D to run, Shift to sneak, hold Space to grab, Esc to pause.</p>
 </div>
+<script>
+// Controllers. A browser only shows a controller to a page after one of its buttons is pressed.
+// Runs before game.js, so the game hears about controllers from here and only once it has started.
+{
+  const pad = document.getElementById('pad');
+  const start = document.getElementById('start');
+  const read = navigator.getGamepads ? navigator.getGamepads.bind(navigator) : null;
+  const told = new Set();
+  let playing = false;
+  let armed = false;
+
+  const pads = () => [...read()].filter((one) => one && one.connected);
+  const name = (one) => one.id.replace(/\s*\(.*$/, '').trim() || 'Controller';
+  const tell = (one, connected) => {
+    const event = new Event(connected ? 'gamepadconnected' : 'gamepaddisconnected');
+    event.gamepad = one;
+    event.fromPage = true;
+    window.dispatchEvent(event);
+  };
+  for (const type of ['gamepadconnected', 'gamepaddisconnected']) {
+    window.addEventListener(type, (event) => {
+      if (!event.fromPage) event.stopImmediatePropagation();
+    }, true);
+  }
+
+  const look = () => {
+    let found;
+    try {
+      if (!read) throw new Error('no gamepad support');
+      found = pads();
+    } catch (error) {
+      pad.textContent = "This window doesn't let games use controllers. Use the keyboard here, or play the Windows version with a controller.";
+      return;
+    }
+    if (playing) {
+      const now = new Set(found.map((one) => one.index));
+      for (const one of found) if (!told.has(one.index)) { told.add(one.index); tell(one, true); }
+      for (const index of [...told]) if (!now.has(index)) { told.delete(index); tell({ index }, false); }
+    } else {
+      pad.textContent = found.length
+        ? 'Controller found: ' + found.map(name).join(', ')
+        : 'No controller found yet. Click here, then press any button on it.';
+      const pressed = found.some((one) => one.buttons.some((button) => button.pressed));
+      // Start when the button is let go, so the same press doesn't also choose Play.
+      if (pressed && !start.disabled) armed = true;
+      else if (!pressed && armed) start.click();
+    }
+    setTimeout(look, playing ? 250 : 50);
+  };
+  // Until the game shows, it must not react to buttons.
+  if (read) navigator.getGamepads = () => playing ? read() : [];
+  window.controllersGo = () => { playing = true; };
+  look();
+}
+</script>
 <script src="game.js"></script>
 <script>
 {
@@ -49,6 +106,15 @@ p { margin: 0; max-width: 34em; text-shadow: 0 2px 6px #0d1030; }
     help.textContent = String(error && error.message || error);
   };
 
+  // Remember the game's sound, to switch it on with the click on Start.
+  const sounds = [];
+  window.AudioContext = class extends AudioContext {
+    constructor(...options) {
+      super(...options);
+      sounds.push(this);
+    }
+  };
+
   const missing = Engine.getMissingFeatures({ threads: false });
   if (missing.length) {
     fail('This browser is missing: ' + missing.join(', '));
@@ -58,27 +124,30 @@ p { margin: 0; max-width: 34em; text-shadow: 0 2px 6px #0d1030; }
       executable: 'game',
       mainPack: 'game.pck',
       canvasResizePolicy: 2,
-      focusCanvas: true,
+      focusCanvas: false,
       fileSizes: FILE_SIZES,
       onProgress: (current, total) => {
         if (total > 0) document.getElementById('fill').style.width = Math.min(100, current / total * 100) + '%';
       },
     });
-    // Download first, then wait for a click: browsers only allow sound after one.
-    Promise.all([engine.init('game'), engine.preloadFile('game.pck', 'game.pck')]).then(() => {
+    // The game starts behind this cover. Browsers only allow sound after a click, so Start stays.
+    window.gameReady = () => {
       bar.hidden = true;
       start.disabled = false;
       start.textContent = 'Start';
       start.focus();
       start.onclick = () => {
-        start.disabled = true;
-        start.textContent = 'Starting…';
-        engine.start({ args: ['--main-pack', 'game.pck'] }).then(() => {
-          cover.hidden = true;
-          canvas.focus();
-        }, fail);
+        cover.hidden = true;
+        canvas.focus();
+        for (const sound of sounds) sound.resume();
+        window.controllersGo();
       };
-    }, fail);
+    };
+    Promise.all([engine.init('game'), engine.preloadFile('game.pck', 'game.pck')]).then(() => {
+      start.textContent = 'Getting ready…';
+      // Let the page show that first: the next part keeps the browser busy.
+      return new Promise((next) => setTimeout(next, 50));
+    }).then(() => engine.start({ args: ['--main-pack', 'game.pck'] })).catch(fail);
   }
 }
 </script>

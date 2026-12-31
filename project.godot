@@ -24,6 +24,7 @@ Settings="*res://scripts/autoload/settings.gd"
 InputDevice="*res://scripts/autoload/input_device.gd"
 Players="*res://scripts/autoload/players.gd"
 SceneChanger="*res://scripts/autoload/scene_changer.gd"
+ControllerNotice="*res://scripts/autoload/controller_notice.gd"
 
 [display]
 

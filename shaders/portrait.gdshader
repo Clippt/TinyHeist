@@ -5,7 +5,9 @@ shader_type canvas_item;
 // The alpha of the picture is not see-through. It says how much a pixel belongs to
 // the clothes or backdrop, from 0.5 (skin, leather, metal) to 1.
 
-uniform vec2 grid = vec2(8.0, 7.0);
+/// The sheet frame_b is on. TEXTURE is the sheet of frame_a.
+uniform sampler2D sheet_b : filter_linear;
+uniform vec2 grid = vec2(8.0, 1.0);
 uniform vec2 cell_size = vec2(400.0, 500.0);
 uniform float corner_radius = 36.0;
 instance uniform float frame_a = 0.0;
@@ -35,7 +37,7 @@ vec3 to_rgb(vec3 c) {
 
 void fragment() {
 	vec4 a = texture(TEXTURE, cell(UV, TEXTURE_PIXEL_SIZE, frame_a));
-	vec4 b = texture(TEXTURE, cell(UV, TEXTURE_PIXEL_SIZE, frame_b));
+	vec4 b = texture(sheet_b, cell(UV, TEXTURE_PIXEL_SIZE, frame_b));
 	vec4 both = mix(a, b, blend);
 	vec3 picture = both.rgb;
 	if (recolor.x != recolor.y) {

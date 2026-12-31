@@ -20,6 +20,13 @@ var fullscreen := false:
 		_apply_fullscreen()
 		_changed()
 
+## How much simpler the heist is drawn, from 0 to Heist.SIMPLEST. The heist finds this out by itself.
+var simpler := 0:
+	set(value):
+		simpler = value
+		if not _loading:
+			save_to_disk()
+
 var _loading := false
 
 
@@ -38,6 +45,8 @@ func load_from_disk() -> void:
 	_loading = true
 	# A missing or damaged file simply leaves the defaults in place.
 	if file.load(path) == OK:
+		# One step back up each time, in case the PC was only busy the last time.
+		simpler = maxi(0, int(file.get_value(SECTION, "simpler", 0)) - 1)
 		volume = int(file.get_value(SECTION, "volume", volume))
 		# Browsers only allow full screen right after a click or button press.
 		if not OS.has_feature("web"):
@@ -51,6 +60,7 @@ func save_to_disk() -> void:
 	var file := ConfigFile.new()
 	file.set_value(SECTION, "volume", volume)
 	file.set_value(SECTION, "fullscreen", fullscreen)
+	file.set_value(SECTION, "simpler", simpler)
 	var error := file.save(path)
 	if error != OK:
 		push_warning("Could not save settings: %s" % error_string(error))

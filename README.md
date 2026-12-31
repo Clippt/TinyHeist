@@ -30,6 +30,8 @@ Any connected controller can use the menus.
 
 In the lobby, press A to join, left or right to change your thief, and A again when you're ready, and Menu to start once everyone is ready. B undoes the last step. Without controllers, two people can share the keyboard: one uses Space with A and D, the other Enter with the arrow keys.
 
+In the browser, a controller only shows up after you click the page and press a button on it. The start page says if it is found.
+
 PlayStation controllers work the same way: Cross is A, Circle is B and Options is Menu. The menus show the symbols of the controller you use. **Settings > Controller guide** has a picture of both kinds and how to connect them by Bluetooth.
 
 There are seven thieves: Pip, Bolt, Mochi, Tad, Monty, Juno and Dot. Two players can pick the same one. The clothes take the player's colour: red, blue, yellow or green.
