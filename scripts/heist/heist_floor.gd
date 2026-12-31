@@ -13,6 +13,13 @@ const CHAIR := Vector2(8, 7.7)
 const CHAIR_FRONT := Vector2(8, 3.7)
 const TABLE := Rect2(-7.7, 5.1, 6.6, 4.2)
 const TABLE_LEG := 0.36
+const TABLE_TOP := 3.15
+## What stands on the table. The books reach its back corner, so nobody gets stuck behind them.
+const TABLE_BOOKS := Rect2(-12, 6.7, 7.55, 8)
+const TABLE_MUG := Vector3(-2.4, 8.35, 0.55)
+## The ropes: where a climber hangs, and which way the table is from there.
+const ROPES: Array[Vector2] = [Vector2(-5.0, 4.62), Vector2(-0.62, 6.3)]
+const ROPE_WAYS: Array[Vector2] = [Vector2(0, 1), Vector2(-1, 0)]
 const CELL := 0.75
 
 ## Things that stand on the floor. The blocks and the books go on past the edge of the screen,
@@ -58,6 +65,38 @@ static func under_table(at: Vector2) -> bool:
 	return TABLE.grow(-0.1).has_point(at)
 
 
+## The nearest place on top of the table where a thief fits.
+static func push_on_table(at: Vector2, radius: float) -> Vector2:
+	at = _out_of_box(at, radius, TABLE_BOOKS)
+	at = _out_of_round(at, radius, Vector2(TABLE_MUG.x, TABLE_MUG.y), TABLE_MUG.z)
+	return at.clamp(TABLE.position + Vector2.ONE * 0.3, TABLE.end - Vector2.ONE * 0.3)
+
+
+## Which way leads off the table from here, or zero when no edge is close.
+static func table_edge(at: Vector2) -> Vector2:
+	var near := 0.36
+	if at.y - TABLE.position.y < near:
+		return Vector2(0, -1)
+	if TABLE.end.x - at.x < near:
+		return Vector2(1, 0)
+	if at.x - TABLE.position.x < near:
+		return Vector2(-1, 0)
+	return Vector2(0, 1) if TABLE.end.y - at.y < near else Vector2.ZERO
+
+
+## The rope in reach, or -1. From the table top, its upper end counts.
+static func rope_at(at: Vector2, up: bool) -> int:
+	for i in ROPES.size():
+		if at.distance_to(rope_end(i) if up else ROPES[i]) < HeistRules.CLIMB_REACH:
+			return i
+	return -1
+
+
+## Where a thief stands on the table after climbing this rope.
+static func rope_end(rope: int) -> Vector2:
+	return ROPES[rope] + ROPE_WAYS[rope] * 0.95
+
+
 ## The nearest place where something this wide fits. Big things don't fit under the table.
 func push_out(at: Vector2, radius: float, big := false) -> Vector2:
 	for box in boxes:
@@ -87,16 +126,19 @@ func touches_vase(at: Vector2, radius: float) -> bool:
 
 
 ## False when furniture is in the way, or when the thief is under the table or in the hole.
-func can_see(from: Vector2, to: Vector2) -> bool:
-	if in_hole(to) or under_table(to):
+## The giant is tall, so it sees everyone on top of the table. Bent down, it also sees under it.
+func can_see(from: Vector2, to: Vector2, up := false, bent := false) -> bool:
+	if up:
+		return true
+	if in_hole(to) or (under_table(to) and not bent):
 		return false
-	return ray(from, to) >= 1.0
+	return ray(from, to, bent) >= 1.0
 
 
 ## How far the look gets from one place to another, from 0 to 1.
-func ray(from: Vector2, to: Vector2) -> float:
+func ray(from: Vector2, to: Vector2, under := false) -> float:
 	var best := 1.0
-	for box: Rect2 in boxes + [TABLE]:
+	for box: Rect2 in boxes if under else boxes + [TABLE]:
 		# The giant looks out over the chair it sits in.
 		if not box.grow(0.3).has_point(from):
 			best = minf(best, _hit_box(from, to, box))

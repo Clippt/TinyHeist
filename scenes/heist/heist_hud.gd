@@ -29,8 +29,8 @@ func pop(words: String, at: Vector3, color: Color) -> void:
 	_pops.append({words = words, at = at, color = color, age = 0.0})
 
 
-func ring(at: Vector2, size: float) -> void:
-	_rings.append({at = at, size = size, age = 0.0})
+func ring(at: Vector2, size: float, height := 0.0) -> void:
+	_rings.append({at = HeistFloor.spot(at, height + 0.1), size = size, age = 0.0})
 
 
 func pop_score() -> void:
@@ -59,11 +59,14 @@ func _draw() -> void:
 	for loot in heist.loot:
 		if loot.is_big() and not loot.stolen:
 			_draw_needs(loot)
+		elif loot.kind == "ring" and loot.hands() == 0 and not loot.stolen:
+			_draw_worth(loot)
 	_draw_giant_signs()
 	for thief in heist.thieves:
 		_draw_name(thief)
 	for thief in heist.thieves:
 		_draw_help(thief)
+	_draw_climb()
 	_draw_pops()
 	_draw_score()
 	if heist.giant.is_hunting():
@@ -76,7 +79,7 @@ func _draw() -> void:
 func _draw_rings() -> void:
 	for thing in _rings:
 		var part: float = thing.age / 0.5
-		var center := on_screen(HeistFloor.spot(thing.at, 0.1))
+		var center := on_screen(thing.at)
 		draw_set_transform(center, 0.0, Vector2(1.0, 0.52))
 		draw_arc(Vector2.ZERO, lerpf(20.0, thing.size, part), 0, TAU, 40, Color(1, 1, 1, 0.55 * (1.0 - part)), 5.0, true)
 	draw_set_transform(Vector2.ZERO)
@@ -117,10 +120,24 @@ func _draw_needs(loot: HeistLoot) -> void:
 	Paint.text(self, Rect2(center.x - 200, center.y - 28, width / 2 + 180, 56), str(loot.rules().value), 40, Palette.GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
+func _draw_worth(loot: HeistLoot) -> void:
+	var center := on_screen(loot.position + Vector3(0, 0.4, 0)) + Vector2(0, -52)
+	Paint.pill(self, Rect2(center.x - 48, center.y - 24, 96, 48), Color(Palette.INK, 0.9))
+	Paint.text(self, Rect2(center.x - 48, center.y - 24, 96, 48), str(loot.rules().value), 36, Palette.GOLD)
+
+
+## The button to climb with, for a thief beside a free rope.
+func _draw_climb() -> void:
+	for thief in heist.thieves:
+		var rope := heist.rope_for(thief)
+		if rope != -1:
+			_draw_hold(on_screen(HeistFloor.spot(HeistFloor.ROPES[rope], 0.0)) + Vector2(0, 74), 0.0, "Climb", thief.device)
+
+
 func _draw_name(thief: HeistThief) -> void:
-	var over := on_screen(HeistFloor.spot(thief.at, 0.05 + HeistThief.HEIGHTS[thief.thief])) + Vector2(0, -22)
+	var over := on_screen(HeistFloor.spot(thief.at, 0.05 + thief.height + HeistThief.HEIGHTS[thief.thief])) + Vector2(0, -22)
 	if thief.state == HeistThief.State.TRAPPED:
-		over = on_screen(HeistFloor.spot(thief.at, 3.2)) + Vector2(0, -24)
+		over = on_screen(HeistFloor.spot(thief.at, thief.height + 3.2)) + Vector2(0, -24)
 	var color := Thieves.COLORS[thief.place]
 	draw_colored_polygon([over + Vector2(-11, 14), over + Vector2(11, 14), over + Vector2(0, 31)], Color.WHITE)
 	Paint.pill(self, Rect2(over.x - 37, over.y - 24, 74, 44), Color.WHITE)
@@ -134,7 +151,7 @@ func _draw_name(thief: HeistThief) -> void:
 func _draw_help(thief: HeistThief) -> void:
 	if thief.state != HeistThief.State.TRAPPED:
 		return
-	var over := on_screen(HeistFloor.spot(thief.at, 3.2)) + Vector2(0, -98)
+	var over := on_screen(HeistFloor.spot(thief.at, thief.height + 3.2)) + Vector2(0, -98)
 	if heist.thieves.size() == 1:
 		_draw_hold(over, thief.freedom, "Shake left and right!", thief.device, true)
 	else:
@@ -179,8 +196,9 @@ func _draw_giant_signs() -> void:
 			var font_size := int(34 + 30 * part)
 			draw_string_outline(Paint.default_font(), at, "Z", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 12, Color(Palette.INK, 0.8 * sin(part * PI)))
 			draw_string(Paint.default_font(), at, "Z", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(Palette.CREAM, sin(part * PI)))
-	elif giant.state in [HeistGiant.State.WAKING, HeistGiant.State.LOOKING]:
-		_draw_sign(head + Vector2(30, 40), 1.25, "?", Color("e08a1e"))
+	elif giant.state in [HeistGiant.State.WAKING, HeistGiant.State.LOOKING, HeistGiant.State.SEARCHING] or (giant.state == HeistGiant.State.RISING and not giant.is_hunting()):
+		# Below the messages, where it stays in sight.
+		_draw_sign(Vector2(head.x + 30, maxf(head.y + 40, 330.0)), 1.25, "?", Color("e08a1e"))
 
 
 func _draw_sign(center: Vector2, grow: float, mark: String, color: Color) -> void:

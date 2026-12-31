@@ -18,6 +18,7 @@ const REACH := 1.0
 # --- Loot: how many thieves it needs, what it is worth, and how fast that many carry it
 const LOOT := {
 	"coin": {needs = 1, value = 10, speed = 0.0, radius = 0.35},
+	"ring": {needs = 1, value = 150, speed = 0.0, radius = 0.4},
 	"watch": {needs = 2, value = 200, speed = 2.8, radius = 0.95},
 	"phone": {needs = 4, value = 500, speed = 2.4, radius = 1.45},
 }
@@ -26,6 +27,15 @@ const COINS := 8
 const COINS_EACH := 2
 ## With fewer players than the loot needs, the whole team is enough, but slower.
 const SHORT_HANDED_SPEED := 0.72
+
+# --- Climbing: up the ropes to the table top
+## Height for each second.
+const CLIMB_SPEED := 2.5
+## How close to a rope you can start.
+const CLIMB_REACH := 0.95
+## Pushing against the edge of the table this long makes you jump off.
+const JUMP_WAIT := 0.28
+const JUMP_TIME := 0.5
 
 # --- Noise, from 0 to 1. At 1 the giant wakes.
 const NOISE_RUN := 0.085
@@ -37,6 +47,8 @@ const NOISE_RUSH := 0.05
 ## A loose board, each time someone steps on it.
 const NOISE_BOARD := 0.16
 const NOISE_VASE := 0.75
+## Jumping off the table instead of climbing down.
+const NOISE_JUMP := 0.16
 ## How fast it gets quiet again, after a moment without noise.
 const NOISE_FADE := 0.05
 const NOISE_FADE_WAIT := 0.7
@@ -45,7 +57,19 @@ const NOISE_STIR := 0.55
 
 # --- The giant
 const WAKE_TIME := 1.6
-const LOOK_TIME := 8.0
+## First it looks around from its chair, then it gets up and searches the room.
+const LOOK_TIME := 2.8
+const SEARCH_TIME := 17.0
+const SEARCH_SPEED := 3.7
+const SEARCH_WIDTH := deg_to_rad(33)
+## How far it sees while it searches.
+const SEARCH_SIGHT := 13.0
+## Places it goes to, and how long it looks around at each.
+const SEARCH_STOPS := 3
+const STOP_TIME := 1.7
+## Bending down to look under the table. It sees nothing until it is all the way down.
+const PEEK_TIME := 2.6
+const PEEK_DOWN := 0.9
 const LOOK_ANGLE := deg_to_rad(74)
 const LOOK_WIDTH := deg_to_rad(23)
 const HUNT_WIDTH := deg_to_rad(62)

@@ -2,7 +2,7 @@ class_name HeistResult
 extends CanvasLayer
 ## What the team stole, shown in the den behind the mouse hole.
 
-const NAMES := {"coin": "Coins", "watch": "Watches", "phone": "Phone"}
+const NAMES := {"coin": "Coins", "ring": "Ring", "watch": "Watches", "phone": "Phone"}
 const DEN_LAMPS: Array[Vector4] = [Vector4(-5, 4, 1, 14), Vector4(5, 5, 0, 14), Vector4(0, 6.5, -3.5, 9)]
 const DEN_COLORS: Array[Vector3] = [Vector3(2.4, 1.4, 0.5), Vector3(2.2, 1.2, 0.45), Vector3(1.6, 1.0, 0.5)]
 
@@ -95,14 +95,14 @@ func _draw_panel() -> void:
 		return
 	var top := 200.0
 	for kind: String in NAMES:
-		var row := Rect2(44, top, _panel.size.x - 88, 90)
-		Paint.pill(_panel, row, Color("2f3670"), 30)
-		_draw_icon(kind, row.position + Vector2(58, 45))
+		var row := Rect2(44, top, _panel.size.x - 88, 74)
+		Paint.pill(_panel, row, Color("2f3670"), 26)
+		_draw_icon(kind, row.position + Vector2(58, 37))
 		var many: int = _heist.stolen[kind]
-		Paint.text(_panel, Rect2(row.position.x + 114, top, 260, 90), NAMES[kind], 46, Palette.CREAM, HORIZONTAL_ALIGNMENT_LEFT)
-		Paint.text(_panel, Rect2(row.position.x + 320, top, 120, 90), "x %d" % many, 42, Color("aab2f0"), HORIZONTAL_ALIGNMENT_LEFT)
-		Paint.text(_panel, Rect2(row.position.x, top, row.size.x - 30, 90), str(many * HeistRules.LOOT[kind].value), 48, Palette.GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
-		top += 104
+		Paint.text(_panel, Rect2(row.position.x + 114, top, 260, 74), NAMES[kind], 46, Palette.CREAM, HORIZONTAL_ALIGNMENT_LEFT)
+		Paint.text(_panel, Rect2(row.position.x + 320, top, 120, 74), "x %d" % many, 42, Color("aab2f0"), HORIZONTAL_ALIGNMENT_LEFT)
+		Paint.text(_panel, Rect2(row.position.x, top, row.size.x - 30, 74), str(many * HeistRules.LOOT[kind].value), 48, Palette.GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+		top += 81
 	Paint.text(_panel, Rect2(60, top + 24, 300, 110), "Total", 66, Palette.CREAM, HORIZONTAL_ALIGNMENT_LEFT)
 	var total := str(roundi(_heist.score * _count))
 	Paint.text(_panel, Rect2(60, top + 24, _panel.size.x - 134, 110), total, 84, Palette.GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
@@ -113,6 +113,9 @@ func _draw_icon(kind: String, center: Vector2) -> void:
 	match kind:
 		"coin":
 			HeistHud.draw_coin(_panel, center, 29)
+		"ring":
+			_panel.draw_circle(center + Vector2(0, 8), 18, Palette.GOLD, false, 7, true)
+			_panel.draw_colored_polygon([center + Vector2(-15, -22), center + Vector2(15, -22), center + Vector2(20, -15), center + Vector2(0, 2), center + Vector2(-20, -15)], Color("8fe6ff"))
 		"watch":
 			_panel.draw_circle(center - Vector2(0, 28), 6, Color("e89a1e"), false, 4, true)
 			_panel.draw_circle(center + Vector2(0, 3), 25, Palette.GOLD, true, -1, true)

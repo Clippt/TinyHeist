@@ -5,14 +5,17 @@ extends Node3D
 ## Where the carriers stand around it.
 const PLACES := {
 	"coin": [Vector2.ZERO],
+	"ring": [Vector2.ZERO],
 	"watch": [Vector2(-1.3, 0), Vector2(1.3, 0)],
 	"phone": [Vector2(-1.15, -1.32), Vector2(1.15, -1.32), Vector2(-1.15, 1.32), Vector2(1.15, 1.32)],
 }
-const REST_HEIGHT := {"coin": 0.12, "watch": 0.22, "phone": 0.18}
-const HELD_HEIGHT := {"coin": 0.74, "watch": 0.70, "phone": 0.72}
+const REST_HEIGHT := {"coin": 0.12, "ring": 0.38, "watch": 0.22, "phone": 0.18}
+const HELD_HEIGHT := {"coin": 0.74, "ring": 0.86, "watch": 0.70, "phone": 0.72}
 
 var kind := "coin"
 var at := Vector2.ZERO
+## True while it lies on the table.
+var up := false
 var velocity := Vector2.ZERO
 ## One entry for each place, null when nobody stands there.
 var carriers: Array = []
@@ -31,7 +34,7 @@ func _ready() -> void:
 	_model.mesh = load(HeistFigure.MODELS + kind + ".res")
 	_model.material_override = HeistFigure.make_material()
 	add_child(_model)
-	_height = REST_HEIGHT[kind]
+	_height = _rest()
 	show_place(0.0)
 
 
@@ -40,7 +43,7 @@ func rules() -> Dictionary:
 
 
 func is_big() -> bool:
-	return kind != "coin"
+	return kind not in ["coin", "ring"]
 
 
 func hands() -> int:
@@ -58,6 +61,8 @@ func is_lifted() -> bool:
 
 ## The nearest free place in reach of this thief, or -1.
 func place_for(thief: HeistThief) -> int:
+	if thief.up != up:
+		return -1
 	var best := -1
 	var distance: float = HeistRules.REACH + (0.35 if not is_big() else 0.25)
 	for i in carriers.size():
@@ -135,14 +140,20 @@ func follow_hands() -> void:
 	if not is_big() and carriers[0]:
 		at = carriers[0].at + Vector2.from_angle(carriers[0].facing) * 0.5
 		turn = carriers[0].facing
+		up = carriers[0].up
+
+
+## How high it lies when nobody holds it.
+func _rest() -> float:
+	return REST_HEIGHT[kind] + (HeistFloor.TABLE_TOP if up else 0.0)
 
 
 func show_place(delta: float) -> void:
 	if stolen:
 		return
-	var goal: float = REST_HEIGHT[kind]
+	var goal := _rest()
 	if not is_big() and carriers[0]:
-		goal = HELD_HEIGHT[kind]
+		goal = HELD_HEIGHT[kind] + carriers[0].height
 		_height = lerpf(_height, goal, 1.0 - exp(-18.0 * delta))
 		_model.rotation.x = 0.0
 	elif is_big() and hands() > 0:

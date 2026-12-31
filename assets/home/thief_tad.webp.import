@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d04us6hoqrre0"
-path="res://.godot/imported/thief_fern.webp-ac2b57e5a3bc9f40706c74b4335beddf.ctex"
+uid="uid://5bw7glfmva62"
+path="res://.godot/imported/thief_tad.webp-8e7190ddf54554188b9f070fc2047e2f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/home/thief_fern.webp"
-dest_files=["res://.godot/imported/thief_fern.webp-ac2b57e5a3bc9f40706c74b4335beddf.ctex"]
+source_file="res://assets/home/thief_tad.webp"
+dest_files=["res://.godot/imported/thief_tad.webp-8e7190ddf54554188b9f070fc2047e2f.ctex"]
 
 [params]
 

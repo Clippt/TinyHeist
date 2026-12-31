@@ -30,7 +30,8 @@ func _run() -> void:
 	_loot_script = load("res://scripts/heist/heist_loot.gd")
 	for test: Callable in [
 		_test_lobby_opens_heist, _test_controllers, _test_keyboard, _test_walking_and_noise, _test_furniture, _test_hiding,
-		_test_coin, _test_watch_needs_two, _test_phone, _test_drop_is_loud, _test_vase, _test_loose_boards, _test_giant_wakes_and_sleeps,
+		_test_coin, _test_watch_needs_two, _test_phone, _test_drop_is_loud, _test_vase, _test_loose_boards, _test_giant_wakes_and_sleeps, _test_search, _test_peek,
+		_test_climbing, _test_table_loot, _test_jump_off, _test_caught_on_table,
 		_test_hunt_and_escape, _test_caught_and_freed, _test_distract, _test_all_caught, _test_leaving,
 		_test_solo, _test_solo_shakes_free, _test_time_up_and_result, _test_all_stolen, _test_pause, _test_controller_lost,
 	]:
@@ -255,15 +256,168 @@ func _test_loose_boards() -> void:
 
 func _test_giant_wakes_and_sleeps() -> void:
 	await _start([0, 1])
-	_put(0, Vector2(-4, 7))
-	_put(1, Vector2(-5, 7))
+	_put(0, HeistFloor.HOLE + Vector2(0, 0.5))
+	_put(1, HeistFloor.HOLE + Vector2(0, 1.5))
 	_heist.make_noise(5.0, Vector2.ZERO)
 	_check(_heist.giant.state == _giant.State.WAKING, "a full noise bar wakes the giant")
 	_play(HeistRules.WAKE_TIME + 1.0)
 	_check(_heist.giant.state == _giant.State.LOOKING, "then it looks around")
-	_play(HeistRules.LOOK_TIME)
-	_check(not _heist.giant.is_awake(), "it sees nobody under the table and falls asleep")
+	_play(HeistRules.LOOK_TIME + HeistRules.RISE_TIME)
+	_check(_heist.giant.state == _giant.State.SEARCHING, "then it gets up to search")
+	_check(_heist.giant.stops[0][0] == Vector2.ZERO, "first where the noise came from")
+	_check(_wait_for(func() -> bool: return not _heist.giant.is_awake(), 40.0), "it finds nobody in the mouse hole and falls asleep")
+	_check(_heist.giant.at.is_equal_approx(HeistFloor.CHAIR), "back in its chair")
 	_check(_heist.noise == 0.0, "the noise bar starts again from empty")
+
+
+func _test_search() -> void:
+	await _start([0, 1])
+	var thief = _put(0, HeistFloor.HOLE + Vector2(0, 0.5))
+	_put(1, HeistFloor.HOLE + Vector2(0, 1.5))
+	var giant = _heist.giant
+	# It really gets to every place it wants to see.
+	var reached := true
+	for stop: Array in giant.STOPS + [giant.PEEK]:
+		giant._start_search()
+		giant.stops.assign([stop])
+		reached = reached and _wait_for(func() -> bool: return giant._stop_time >= 0.0, 16.0) and giant.at.distance_to(stop[0]) < 1.0
+		giant._stop_searching()
+	_check(reached, "the giant can walk to every place it searches")
+	giant._start_search()
+	giant.stops.assign([giant.STOPS[0]])
+	_heist.make_noise(0.1, Vector2(6, -4))
+	_check(giant.stops[0][0] == Vector2(6, -4), "a noise during the search draws it there")
+	_check(_wait_for(func() -> bool: return giant._stop_time >= 0.0, 12.0) and giant.at.distance_to(Vector2(6, -4)) < 4.0, "and it goes to look")
+	giant._start_search()
+	giant.at = Vector2(0, 0)
+	giant.facing = 0.0
+	giant.stops.assign([[Vector2(6, -1), Vector2(9, -1)]])
+	_put(0, Vector2(6, -1))
+	_play(HeistRules.NOTICE_TIME + 0.3)
+	_check(giant.target == thief and giant.is_hunting(), "it hunts whoever it meets")
+
+
+func _test_peek() -> void:
+	await _start([0, 1])
+	var thief = _put(0, Vector2(-4, 7))
+	_put(1, HeistFloor.HOLE + Vector2(0, 1.0))
+	var giant = _heist.giant
+	giant._start_search()
+	giant.at = Vector2(1.2, 3.6)
+	giant.stops.assign([[Vector2(-4, 1), Vector2(-4, 7)]])
+	_play(3.5)
+	_check(not thief.hunted, "under the table you are safe while it walks by")
+	giant._start_search()
+	giant.stops.assign([giant.PEEK])
+	_check(_wait_for(func() -> bool: return giant.is_peeking(), 12.0) and not thief.hunted, "it stops beside the table")
+	_play(HeistRules.PEEK_DOWN * 0.8)
+	_check(not giant.is_looking() and not thief.hunted, "bending down gives you a moment to run")
+	_play(1.2)
+	_check(thief.hunted, "then it sees you under there")
+
+
+func _test_climbing() -> void:
+	await _start([0, 1])
+	var foot := HeistFloor.ROPES[0] - Vector2(0, 0.5)
+	var thief = _put(0, foot)
+	_check(_heist.rope_for(thief) == 0, "beside a rope you can climb")
+	_press(thief)
+	_play(0.5)
+	_check(thief.rope == 0 and thief.height > 0.5, "the button climbs")
+	var friend = _put(1, foot)
+	_check(_heist.rope_for(friend) == -1, "one at a time")
+	thief.stick = Vector2(0, -1)
+	_play(0.2)
+	var before: float = thief.height
+	_play(0.2)
+	_check(thief.height < before, "down on the stick goes back down")
+	thief.stick = Vector2(0, HeistRules.SNEAK_STICK)
+	_play(1.7)
+	_check(thief.up and is_equal_approx(thief.height, HeistFloor.TABLE_TOP), "up on the stick gets to the top")
+	_check(_heist.noise == 0.0, "climbing is quiet")
+	thief.stick = Vector2.ZERO
+	var inside := true
+	for i in 2000:
+		var at := HeistFloor.push_on_table(HeistFloor.push_on_table(HeistFloor.TABLE.get_center() + Vector2(randf_range(-5, 5), randf_range(-4, 4)), 0.42), 0.42)
+		inside = inside and HeistFloor.TABLE.has_point(at) and not HeistFloor.TABLE_BOOKS.has_point(at)
+	_check(inside, "nobody stands off the table or in the books")
+	_put(0, HeistFloor.rope_end(0))
+	thief.stick = Vector2(0, -HeistRules.SNEAK_STICK)
+	_play(1.8)
+	_check(not thief.up and thief.rope == -1 and thief.height == 0.0 and _heist.noise == 0.0, "walking over the edge at the rope climbs down, quietly")
+
+
+func _test_table_loot() -> void:
+	await _start([0, 1])
+	var ring = _loot("ring")
+	_check(ring.up, "the ring lies on the table")
+	var thief = _put(0, Vector2(ring.at.x, HeistFloor.TABLE.position.y + 1.2))
+	thief.grabbing = true
+	_play(0.2)
+	_check(thief.loot == null, "from under the table you can't reach it")
+	thief.grabbing = false
+	thief.up = true
+	thief.height = HeistFloor.TABLE_TOP
+	_put(0, ring.at)
+	thief.grabbing = true
+	_play(0.2)
+	_check(thief.loot == ring, "up there you can take it")
+	_put(0, HeistFloor.rope_end(0))
+	thief.stick = Vector2(0, -1)
+	_play(1.9)
+	_check(thief.loot == ring and thief.height == 0.0 and not ring.up, "and climb down with it")
+	_put(0, HeistFloor.HOLE - Vector2(0, 2.5))
+	thief.stick = Vector2(0, 1)
+	_play(1.0)
+	_check(ring.stolen and _heist.score == HeistRules.LOOT.ring.value, "at the mouse hole it counts")
+	thief = _on_table(0, Vector2(-1.8, 7.0))
+	thief.grabbing = true
+	_play(0.1)
+	thief.grabbing = false
+	_play(0.1)
+	var coin = _heist.loot.filter(func(thing) -> bool: return thing.kind == "coin" and thing.up)
+	_check(coin.size() == 2, "a coin dropped on the table stays there")
+
+
+func _test_jump_off() -> void:
+	await _start([0, 1])
+	var room = _heist.room
+	for from: Array in [[Vector2(-2.2, 5.5), Vector2(0, -1)], [Vector2(-7.4, 5.8), Vector2(-1, 0)], [Vector2(-3.6, 9.0), Vector2(0, 1)]]:
+		var thief = _on_table(0, from[0])
+		thief.stick = from[1] * HeistRules.SNEAK_STICK
+		_play(0.15)
+		_check(thief.up, "touching the edge doesn't drop you")
+		_play(1.2)
+		_check(not thief.up and thief.height == 0.0 and not HeistFloor.TABLE.has_point(thief.at), "pushing over it jumps off")
+		_check(room.push_out(thief.at, _thief.RADIUS).distance_to(thief.at) < 0.05, "to a free place")
+		_check(_heist.noise > 0.05, "with a thump")
+		_heist.noise = 0.0
+
+
+func _test_caught_on_table() -> void:
+	await _start([0, 1])
+	var thief = _on_table(0, Vector2(-3.0, 6.0))
+	var friend = _put(1, Vector2(-3.0, 6.5))
+	_heist.giant._start_search()
+	_heist.giant.stops.assign([[Vector2(0.6, -3.6), Vector2(-3, 6)]])
+	_check(_wait_for(func() -> bool: return thief.state == _thief.State.TRAPPED, 20.0), "on the table it sees and catches you")
+	_check(friend.state == _thief.State.FREE and thief.up, "but not the friend below")
+	_check(_heist.giant.hand_up, "with its hand on the table top")
+	_check(_wait_for(func() -> bool: return not _heist.giant.is_awake() or friend.hunted, 40.0), "then it goes on")
+	_heist.giant._fall_asleep()
+	friend.grabbing = true
+	_play(HeistRules.FREE_TIME + 0.2)
+	_check(thief.state == _thief.State.TRAPPED, "a friend can't free you from the floor")
+	_on_table(1, Vector2(-4.4, 5.9)).grabbing = true
+	_play(HeistRules.FREE_TIME + 0.2)
+	_check(thief.state == _thief.State.FREE and thief.up, "but can after climbing up")
+	# Caught on a rope: the glass stands on the floor.
+	thief = _put(1, HeistFloor.ROPES[0])
+	thief.up = false
+	thief.start_climbing(0, 1.0)
+	thief.height = 1.4
+	_heist._catch(thief)
+	_check(thief.height == 0.0 and thief.rope == -1, "caught on a rope, you end up on the floor")
 
 
 func _test_hunt_and_escape() -> void:
@@ -271,7 +425,7 @@ func _test_hunt_and_escape() -> void:
 	var thief = _put(0, Vector2(2, -3))
 	_put(1, Vector2(-4, 7))
 	_heist.make_noise(5.0, Vector2.ZERO)
-	_play(HeistRules.WAKE_TIME + 5.0)
+	_play(HeistRules.WAKE_TIME + 2.6)
 	_check(_heist.giant.is_hunting() and _heist.giant.target == thief and thief.hunted, "it hunts the thief it sees")
 	_put(0, Vector2(-3, 7))
 	var waited := 0.0
@@ -400,9 +554,9 @@ func _test_all_stolen() -> void:
 	await _start([0, 1])
 	for thing in _heist.loot:
 		_heist._steal(thing)
-	_check(_heist.over and _heist.score == 900 + 10 * _heist.stolen.coin, "stealing everything ends the round")
+	_check(_heist.over and _heist.score == 1050 + 10 * _heist.stolen.coin, "stealing everything ends the round")
 	await _start([0, 1, 2, 3])
-	_check(_heist.loot.size() == 20, "a bigger team finds more loot")
+	_check(_heist.loot.size() == 23, "a bigger team finds more loot")
 
 
 func _test_pause() -> void:
@@ -480,6 +634,15 @@ func _put(place: int, at: Vector2) -> Node3D:
 	thief.at = at
 	thief.stick = Vector2.ZERO
 	thief.velocity = Vector2.ZERO
+	return thief
+
+
+func _on_table(place: int, at: Vector2) -> Node3D:
+	var thief = _put(place, at)
+	thief.rope = -1
+	thief.jumping = false
+	thief.up = true
+	thief.height = HeistFloor.TABLE_TOP
 	return thief
 
 

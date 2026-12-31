@@ -5,7 +5,7 @@ extends MeshInstance3D
 const MODELS := "res://assets/heist/models/"
 const LAMPS: Array[Vector4] = [Vector4(15.2, 10, -8.5, 26), Vector4(-13, 1.8, -15.5, 12), Vector4(-3, 13, -10, 30)]
 const LAMP_COLORS: Array[Vector3] = [Vector3(2.6, 1.5, 0.65), Vector3(3.2, 1.6, 0.5), Vector3(0.35, 0.5, 1.2)]
-## The colour of each thief's clothes in the drawing, and so also of each player.
+## The colour of each player's clothes.
 const CLOTHES: Array[Vector3] = [
 	Vector3(0.875, 0.062, 0.045), Vector3(0.024, 0.28, 0.80), Vector3(1.0, 0.523, 0.023), Vector3(0.046, 0.53, 0.148),
 ]
@@ -31,7 +31,7 @@ static func make_material(shader: Shader = preload("res://shaders/heist_figure.g
 	return material
 
 
-## [param model] is "t0" to "t3" for a thief or "giant".
+## [param model] is "t0" to "t6" for a thief or "giant".
 func setup(model: String) -> void:
 	mesh = load(MODELS + model + ".res")
 	_clips = load(MODELS + model + "_clips.res")
@@ -44,7 +44,7 @@ func setup(model: String) -> void:
 
 
 func dress(thief: int, place: int) -> void:
-	material_override.set_shader_parameter("cloth_drawn", CLOTHES[thief])
+	material_override.set_shader_parameter("cloth_drawn", CLOTHES[Thieves.DRAWN_FOR[thief]])
 	material_override.set_shader_parameter("cloth", CLOTHES[place])
 
 

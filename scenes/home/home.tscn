@@ -16,7 +16,7 @@
 [ext_resource type="Texture2D" path="res://assets/home/thief_pip.webp" id="pip"]
 [ext_resource type="Texture2D" path="res://assets/home/thief_bolt.webp" id="bolt"]
 [ext_resource type="Texture2D" path="res://assets/home/thief_mochi.webp" id="mochi"]
-[ext_resource type="Texture2D" path="res://assets/home/thief_fern.webp" id="fern"]
+[ext_resource type="Texture2D" path="res://assets/home/thief_tad.webp" id="tad"]
 [ext_resource type="AudioStream" path="res://assets/sounds/move.wav" id="move"]
 [ext_resource type="AudioStream" path="res://assets/sounds/select.wav" id="select"]
 [ext_resource type="AudioStream" path="res://assets/sounds/back.wav" id="back"]
@@ -116,7 +116,7 @@ giant = NodePath("../Giant")
 [node name="Thieves" type="Node2D" parent="."]
 unique_name_in_owner = true
 script = ExtResource("thieves")
-cycle_lengths = PackedFloat32Array(79.33, 84.88, 73.77, 79.33)
+cycle_lengths = PackedFloat32Array(79.33, 84.88, 73.77, 72.98)
 
 [node name="Pip" type="Sprite2D" parent="Thieves"]
 material = SubResource("walking")
@@ -160,16 +160,16 @@ show_behind_parent = true
 position = Vector2(4, 0)
 texture = SubResource("shadow")
 
-[node name="Fern" type="Sprite2D" parent="Thieves"]
+[node name="Tad" type="Sprite2D" parent="Thieves"]
 material = SubResource("walking")
 position = Vector2(1565, 1010)
-texture = ExtResource("fern")
+texture = ExtResource("tad")
 centered = false
 offset = Vector2(-100, -250)
 hframes = 9
 vframes = 8
 
-[node name="Shadow" type="Sprite2D" parent="Thieves/Fern"]
+[node name="Shadow" type="Sprite2D" parent="Thieves/Tad"]
 show_behind_parent = true
 position = Vector2(4, 0)
 texture = SubResource("shadow")

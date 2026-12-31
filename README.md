@@ -9,7 +9,7 @@ Made with [Godot 4.8](https://godotengine.org/download) in GDScript.
 - The home screen: Play, Settings and Quit. The giant breathes and sometimes stirs, and the thieves freeze when it does.
 - Settings: volume and full screen, remembered between games, and a controller guide that lights up the buttons you press.
 - The lobby: Play opens it. One to four players join, choose a thief, get ready and start together. After the countdown the heist starts.
-- The first heist, in the living room. Sneak in, grab coins, watches and the phone, and bring them to the mouse hole within three minutes. Noise wakes the giant, who looks around and hunts whoever it sees. Playing alone works too.
+- The first heist, in the living room. Sneak in, grab coins, watches and the phone, and bring them to the mouse hole within three minutes. Climb the ropes to the table top for the ring. Noise wakes the giant, who gets up, searches the room and hunts whoever it sees. Playing alone works too.
 
 ## Open it
 
@@ -32,7 +32,7 @@ In the lobby, press A to join, left or right to change your thief, and A again w
 
 PlayStation controllers work the same way: Cross is A, Circle is B and Options is Menu. The menus show the symbols of the controller you use. **Settings > Controller guide** has a picture of both kinds and how to connect them by Bluetooth.
 
-Two players can pick the same thief. The clothes take the player's colour: red, blue, yellow or green.
+There are seven thieves: Pip, Bolt, Mochi, Tad, Monty, Juno and Dot. Two players can pick the same one. The clothes take the player's colour: red, blue, yellow or green.
 
 ## The heist
 
@@ -41,11 +41,13 @@ Two players can pick the same thief. The clothes take the player's colour: red, 
 | Run | Push the left stick fully | W, A, S and D | Arrow keys |
 | Sneak, without noise | Push it a little | Left Shift as well | Right Shift as well |
 | Grab and carry, free a friend, leave through the hole | Hold A | Hold Space | Hold Enter |
+| Climb a rope | A beside it, then up or down on the stick | Space, then W or S | Enter, then Up or Down |
 | Pause | Menu | Esc | Esc |
 
 - A coin needs one thief, a watch two and the phone four. With fewer players the whole team is enough, but slower.
 - Running, bumping into furniture, loose boards, rushing with big loot and dropping it all make noise. The vase nearly fills the bar.
-- Awake, the giant looks around for eight seconds. The table, the ball, the blocks, the books and the mouse hole hide you.
+- Two ropes lead to the table top, where a ring and two coins lie. Walk over the edge at a rope to climb down with your loot. Anywhere else, pushing over the edge jumps off, which is quick but loud. Nothing hides you up there.
+- Awake, the giant looks around from its chair, then gets up and searches. It goes to the noise first and then to other places. The ball, the blocks and the books only hide you from one side, so keep moving. Sometimes it bends down and looks under the table. The mouse hole is always safe.
 - It hunts for up to 20 seconds. A hand shadow shows where it will grab. A friend who runs close by draws it away.
 - Caught thieves sit under a glass until a friend holds the button beside it. Alone, shake the stick left and right.
 - When everyone is in the mouse hole, hold the button there to leave early.
