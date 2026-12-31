@@ -35,7 +35,7 @@ func _ready() -> void:
 	_kept.append(giant.mesh)
 	_kept.append(giant._clips)
 	room.add_child(giant)
-	for shader: Shader in [preload("res://shaders/heist_glass.gdshader"), preload("res://shaders/heist_sight.gdshader"),
+	for shader: Shader in [preload("res://shaders/heist_sight.gdshader"),
 			preload("res://shaders/heist_hand_shadow.gdshader"), preload("res://shaders/heist_figure.gdshader")]:
 		var plate := MeshInstance3D.new()
 		plate.mesh = PlaneMesh.new()

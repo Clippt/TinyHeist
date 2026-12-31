@@ -147,7 +147,7 @@ func _draw() -> void:
 	_draw_label(center, face + Vector2(68, 0), [Vector2(370, -45)], _layout.faces[JOY_BUTTON_B],
 			["Go back or leave."], _is_pressed(JOY_BUTTON_B))
 	_draw_label(center, face + Vector2(0, 68), [Vector2(face.x, 145), Vector2(370, 145)], _layout.faces[JOY_BUTTON_A],
-			["Select, join and get ready.", "In the heist, hold it to", "grab and carry loot."], _is_pressed(JOY_BUTTON_A))
+			["Select, join and get ready.", "Hold: grab, drag, open the cage.", "Tap beside a friend: push."], _is_pressed(JOY_BUTTON_A))
 	Paint.text(self, Rect2(center.x - 190, center.y + 160, 430, 36), "Press any button", 28, Palette.CREAM)
 	Paint.text(self, Rect2(center.x - 190, center.y + 196, 430, 36), "to test yours", 28, Palette.CREAM)
 

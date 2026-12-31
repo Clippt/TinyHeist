@@ -2,7 +2,7 @@ class_name HeistResult
 extends CanvasLayer
 ## What the team stole, shown in the den behind the mouse hole.
 
-const NAMES := {"coin": "Coins", "ring": "Ring", "watch": "Watches", "phone": "Phone"}
+const NAMES := {"coin": "Coins", "ring": "Ring", "watch": "Watches", "phone": "Phone", "spoon": "Spoons", "cheese": "Cheese"}
 const DEN_LAMPS: Array[Vector4] = [Vector4(-5, 4, 1, 14), Vector4(5, 5, 0, 14), Vector4(0, 6.5, -3.5, 9)]
 const DEN_COLORS: Array[Vector3] = [Vector3(2.4, 1.4, 0.5), Vector3(2.2, 1.2, 0.45), Vector3(1.6, 1.0, 0.5)]
 
@@ -20,14 +20,16 @@ func _ready() -> void:
 	set_process(false)
 	_panel.draw.connect(_draw_panel)
 	%Again.pressed.connect(_go.bind("res://scenes/heist/heist.tscn"))
+	%NextRoom.pressed.connect(_go_to_next_room)
 	%Lobby.pressed.connect(_go.bind("res://scenes/lobby/lobby.tscn"))
 
 
 func open(heist: Heist, reason: Heist.End) -> void:
 	_heist = heist
 	_happy = heist.score > 0 and reason != Heist.End.ALL_CAUGHT
-	%Title.text = "Living room done" if heist.score > 0 else "Nothing stolen"
+	%Title.text = heist.map.title + " done" if heist.score > 0 else "Nothing stolen"
 	%Outcome.text = _outcome(reason)
+	%NextRoom.text = "Next: %s" % heist.map.next().title.to_lower()
 	_build_den()
 	show()
 	set_process(true)
@@ -44,10 +46,10 @@ func _outcome(reason: Heist.End) -> String:
 		Heist.End.ALL_STOLEN:
 			return "You stole everything!"
 		Heist.End.ALL_CAUGHT:
-			return "The giant caught everyone"
+			return "The giant caught everyone" if _heist.thieves.size() > 1 else "You stay locked up"
 		Heist.End.TIME_UP:
 			return "Time ran out"
-	var left := _heist.thieves.filter(func(thief: HeistThief) -> bool: return thief.state == HeistThief.State.TRAPPED)
+	var left := _heist.thieves.filter(func(thief: HeistThief) -> bool: return thief.state != HeistThief.State.FREE)
 	if left.is_empty():
 		return "You all got out" if _heist.thieves.size() > 1 else "You got out"
 	return "%s stayed behind" % " and ".join(left.map(func(thief: HeistThief) -> String: return "P%d" % (thief.place + 1)))
@@ -94,7 +96,7 @@ func _draw_panel() -> void:
 	if not _heist:
 		return
 	var top := 200.0
-	for kind: String in NAMES:
+	for kind: String in _heist.map.kinds():
 		var row := Rect2(44, top, _panel.size.x - 88, 74)
 		Paint.pill(_panel, row, Color("2f3670"), 26)
 		_draw_icon(kind, row.position + Vector2(58, 37))
@@ -121,9 +123,27 @@ func _draw_icon(kind: String, center: Vector2) -> void:
 			_panel.draw_circle(center + Vector2(0, 3), 25, Palette.GOLD, true, -1, true)
 			_panel.draw_circle(center + Vector2(0, 3), 18.5, Palette.CREAM, true, -1, true)
 			_panel.draw_polyline([center + Vector2(0, -9), center + Vector2(0, 3), center + Vector2(9, 7)], Palette.INK, 4, true)
+		"spoon":
+			_panel.draw_line(center + Vector2(4, 0), center + Vector2(27, 0), Color("b9c2d8"), 8, true)
+			_panel.draw_circle(center + Vector2(28, 0), 6, Palette.RED, true, -1, true)
+			_panel.draw_set_transform(center + Vector2(-12, 0), 0.0, Vector2(1.0, 0.72))
+			_panel.draw_circle(Vector2.ZERO, 20, Color("dfe5f2"), true, -1, true)
+			_panel.draw_circle(Vector2.ZERO, 14, Color("b9c2d8"), true, -1, true)
+			_panel.draw_set_transform(Vector2.ZERO)
+		"cheese":
+			_panel.draw_colored_polygon([center + Vector2(-28, 4), center + Vector2(20, -22), center + Vector2(28, 4)], Color("ffd95a"))
+			_panel.draw_rect(Rect2(center + Vector2(-28, 4), Vector2(56, 20)), Palette.GOLD)
+			for hole: Vector3 in [Vector3(-14, 14, 5), Vector3(6, 11, 4), Vector3(18, 17, 3.5), Vector3(12, -7, 4)]:
+				_panel.draw_circle(center + Vector2(hole.x, hole.y), hole.z, Color("e08a1e"), true, -1, true)
 		"phone":
 			Paint.pill(_panel, Rect2(center - Vector2(16, 28), Vector2(32, 56)), Color("5a6299"), 7)
 			Paint.pill(_panel, Rect2(center - Vector2(12, 23), Vector2(24, 46)), Color("4e8bff"), 3)
+
+
+func _go_to_next_room() -> void:
+	if not SceneChanger.busy:
+		HeistFloor.map = _heist.map.next()
+		_go("res://scenes/heist/heist.tscn")
 
 
 func _go(path: String) -> void:

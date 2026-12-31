@@ -3,8 +3,6 @@ extends MeshInstance3D
 ## A thief or the giant: plays movements and blends smoothly from one to the next.
 
 const MODELS := "res://assets/heist/models/"
-const LAMPS: Array[Vector4] = [Vector4(15.2, 10, -8.5, 26), Vector4(-13, 1.8, -15.5, 12), Vector4(-3, 13, -10, 30)]
-const LAMP_COLORS: Array[Vector3] = [Vector3(2.6, 1.5, 0.65), Vector3(3.2, 1.6, 0.5), Vector3(0.35, 0.5, 1.2)]
 ## The colour of each player's clothes.
 const CLOTHES: Array[Vector3] = [
 	Vector3(0.875, 0.062, 0.045), Vector3(0.024, 0.28, 0.80), Vector3(1.0, 0.523, 0.023), Vector3(0.046, 0.53, 0.148),
@@ -26,8 +24,8 @@ var _blend_time := 0.15
 static func make_material(shader: Shader = preload("res://shaders/heist_figure.gdshader")) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = shader
-	material.set_shader_parameter("lamps", LAMPS)
-	material.set_shader_parameter("lamp_colors", LAMP_COLORS)
+	material.set_shader_parameter("lamps", HeistFloor.map.lamps)
+	material.set_shader_parameter("lamp_colors", HeistFloor.map.lamp_colors)
 	return material
 
 
@@ -83,6 +81,11 @@ func pose(delta: float, loops := true) -> void:
 			bone = _between(bone, _before[i], old)
 		_shown[i] = bone
 		RenderingServer.skeleton_bone_set_transform(_skeleton, i, bone)
+
+
+## Where a point that belongs to a bone is now, in the room.
+func point_on(bone: int, point: Vector3) -> Vector3:
+	return get_parent_node_3d().transform * (_shown[bone] * point)
 
 
 static func _between(a: Transform3D, b: Transform3D, t: float) -> Transform3D:

@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scenes/lobby/lobby.gd" id="lobby"]
 [ext_resource type="Script" path="res://scenes/lobby/player_card.gd" id="card"]
 [ext_resource type="Script" path="res://scripts/ui/hint_bar.gd" id="hints"]
+[ext_resource type="Script" path="res://scripts/ui/room_card.gd" id="room_card"]
 [ext_resource type="PackedScene" path="res://scenes/ui/notice.tscn" id="notice"]
 [ext_resource type="Shader" path="res://shaders/portrait.gdshader" id="portrait"]
 [ext_resource type="Texture2D" path="res://assets/lobby/room.jpg" id="room"]
@@ -38,11 +39,11 @@ texture = ExtResource("room")
 [node name="Title" type="Label" parent="."]
 unique_name_in_owner = true
 layout_mode = 0
-offset_left = 360.0
+offset_left = 560.0
 offset_top = 30.0
-offset_right = 1560.0
+offset_right = 1360.0
 offset_bottom = 180.0
-theme_override_font_sizes/font_size = 110
+theme_override_font_sizes/font_size = 104
 text = "Who's in?"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -57,6 +58,15 @@ offset_bottom = 144.0
 focus_mode = 0
 theme_override_font_sizes/font_size = 40
 text = "Back"
+
+[node name="RoomChoice" type="Control" parent="."]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 1390.0
+offset_top = 34.0
+offset_right = 1838.0
+offset_bottom = 172.0
+script = ExtResource("room_card")
 
 [node name="Cards" type="Control" parent="."]
 unique_name_in_owner = true

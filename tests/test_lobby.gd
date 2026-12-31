@@ -33,6 +33,7 @@ func _run() -> void:
 	await _test_unplugged_controller()
 	await _test_four_players_and_a_fifth()
 	await _test_changing_thief()
+	await _test_changing_room()
 	await _test_keyboard_players()
 	await _test_back_goes_home()
 
@@ -186,6 +187,14 @@ func _stick(device: int, amount: float) -> void:
 	event.axis_value = amount
 	Input.parse_input_event(event)
 	await _frames(2)
+
+
+func _test_changing_room() -> void:
+	var first: String = HeistFloor.map.title
+	await _pad(0, JOY_BUTTON_Y)
+	_check(first == "Living room" and HeistFloor.map.title == "Kitchen", "Y changes the room")
+	await _pad(0, JOY_BUTTON_Y)
+	_check(HeistFloor.map.title == first, "and back again")
 
 
 func _test_keyboard_players() -> void:

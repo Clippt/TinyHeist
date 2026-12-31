@@ -1,38 +1,24 @@
 class_name HeistFloor
 extends RefCounted
-## The living room seen from above: where things stand, what hides you, and how to walk around it.
+## The room seen from above: where things stand, what hides you, and how to walk around it.
 ## x goes right and y goes away from the camera.
 
-const HOLE := Vector2(-13, 14)
+## The room everyone is in. The lobby and the result screen change it before a heist starts.
+static var map := HeistMap.all()[0]
+
 ## Half the width of the way through the mouse hole.
 const HOLE_WIDTH := 1.3
 const WALL := 13.5
 const FRONT := -6.6
-const CHAIR := Vector2(8, 7.7)
-## Where the giant stands when it has got up.
-const CHAIR_FRONT := Vector2(8, 3.7)
-const TABLE := Rect2(-7.7, 5.1, 6.6, 4.2)
 const TABLE_LEG := 0.36
 const TABLE_TOP := 3.15
-## What stands on the table. The books reach its back corner, so nobody gets stuck behind them.
-const TABLE_BOOKS := Rect2(-12, 6.7, 7.55, 8)
-const TABLE_MUG := Vector3(-2.4, 8.35, 0.55)
-## The ropes: where a climber hangs, and which way the table is from there.
-const ROPES: Array[Vector2] = [Vector2(-5.0, 4.62), Vector2(-0.62, 6.3)]
-const ROPE_WAYS: Array[Vector2] = [Vector2(0, 1), Vector2(-1, 0)]
 const CELL := 0.75
 
-## Things that stand on the floor. The blocks and the books go on past the edge of the screen,
-## so nobody gets stuck there. These are all tall enough to hide a thief.
-var boxes: Array[Rect2] = [Rect2(3.3, 5.3, 9.4, 7.4), Rect2(10.8, -3.6, 20, 2.8), Rect2(-37, 8.0, 20.1, 3.0)]
-## x, y and radius.
-var rounds: Array[Vector3] = [Vector3(-10.4, -2.6, 1.25), Vector3(15.2, 10.8, 1.5)]
-var vase := Vector3(1.2, 3.2, 1.0)
+var boxes := map.boxes
+## The cage stands in the way too, but the giant sees through its bars.
+var rounds: Array[Vector3] = map.rounds + ([Vector3(map.cage.x, map.cage.y, HeistCage.SIZE)] as Array[Vector3])
+var vase := map.vase
 var has_vase := true
-
-## Loose boards that creak. Walk around them.
-const BOARDS: Array[Vector2] = [Vector2(-14.6, 6.4), Vector2(-10.2, 8.4), Vector2(1.4, 8.2), Vector2(14.2, 5.4), Vector2(6.0, -5.9)]
-const BOARD_SIZE := Vector2(2.5, 0.84)
 
 var _grid := AStarGrid2D.new()
 
@@ -58,43 +44,43 @@ static func half_width(y: float) -> float:
 
 
 static func in_hole(at: Vector2) -> bool:
-	return at.y > HOLE.y - 0.3 and absf(at.x - HOLE.x) < HOLE_WIDTH
+	return at.y > map.hole.y - 0.3 and absf(at.x - map.hole.x) < HOLE_WIDTH
 
 
 static func under_table(at: Vector2) -> bool:
-	return TABLE.grow(-0.1).has_point(at)
+	return map.table.grow(-0.1).has_point(at)
 
 
 ## The nearest place on top of the table where a thief fits.
 static func push_on_table(at: Vector2, radius: float) -> Vector2:
-	at = _out_of_box(at, radius, TABLE_BOOKS)
-	at = _out_of_round(at, radius, Vector2(TABLE_MUG.x, TABLE_MUG.y), TABLE_MUG.z)
-	return at.clamp(TABLE.position + Vector2.ONE * 0.3, TABLE.end - Vector2.ONE * 0.3)
+	at = _out_of_box(at, radius, map.table_box)
+	at = _out_of_round(at, radius, Vector2(map.table_round.x, map.table_round.y), map.table_round.z)
+	return at.clamp(map.table.position + Vector2.ONE * 0.3, map.table.end - Vector2.ONE * 0.3)
 
 
 ## Which way leads off the table from here, or zero when no edge is close.
 static func table_edge(at: Vector2) -> Vector2:
 	var near := 0.36
-	if at.y - TABLE.position.y < near:
+	if at.y - map.table.position.y < near:
 		return Vector2(0, -1)
-	if TABLE.end.x - at.x < near:
+	if map.table.end.x - at.x < near:
 		return Vector2(1, 0)
-	if at.x - TABLE.position.x < near:
+	if at.x - map.table.position.x < near:
 		return Vector2(-1, 0)
-	return Vector2(0, 1) if TABLE.end.y - at.y < near else Vector2.ZERO
+	return Vector2(0, 1) if map.table.end.y - at.y < near else Vector2.ZERO
 
 
 ## The rope in reach, or -1. From the table top, its upper end counts.
 static func rope_at(at: Vector2, up: bool) -> int:
-	for i in ROPES.size():
-		if at.distance_to(rope_end(i) if up else ROPES[i]) < HeistRules.CLIMB_REACH:
+	for i in map.ropes.size():
+		if at.distance_to(rope_end(i) if up else map.ropes[i]) < HeistRules.CLIMB_REACH:
 			return i
 	return -1
 
 
 ## Where a thief stands on the table after climbing this rope.
 static func rope_end(rope: int) -> Vector2:
-	return ROPES[rope] + ROPE_WAYS[rope] * 0.95
+	return map.ropes[rope] + map.rope_ways[rope] * 0.95
 
 
 ## The nearest place where something this wide fits. Big things don't fit under the table.
@@ -102,10 +88,11 @@ func push_out(at: Vector2, radius: float, big := false) -> Vector2:
 	for box in boxes:
 		at = _out_of_box(at, radius, box)
 	if big:
-		at = _out_of_box(at, radius, TABLE)
+		at = _out_of_box(at, radius, map.table)
 	else:
-		for corner: Vector2 in [Vector2(0.45, 0.45), Vector2(6.15, 0.45), Vector2(0.45, 3.75), Vector2(6.15, 3.75)]:
-			at = _out_of_round(at, radius, TABLE.position + corner, TABLE_LEG)
+		var legs := map.table.grow_individual(-map.table_leg.x, -map.table_leg.y, -map.table_leg.x, -map.table_leg.y)
+		for corner: Vector2 in [Vector2.ZERO, Vector2(1, 0), Vector2(0, 1), Vector2.ONE]:
+			at = _out_of_round(at, radius, legs.position + legs.size * corner, TABLE_LEG)
 	for thing in rounds:
 		at = _out_of_round(at, radius, Vector2(thing.x, thing.y), thing.z)
 	if has_vase:
@@ -115,8 +102,8 @@ func push_out(at: Vector2, radius: float, big := false) -> Vector2:
 
 ## The loose board under these feet, or -1.
 static func board_at(at: Vector2) -> int:
-	for i in BOARDS.size():
-		if Rect2(BOARDS[i] - BOARD_SIZE / 2, BOARD_SIZE).grow(0.12).has_point(at):
+	for i in map.boards.size():
+		if Rect2(map.boards[i] - map.board_size / 2, map.board_size).grow(0.12).has_point(at):
 			return i
 	return -1
 
@@ -138,11 +125,11 @@ func can_see(from: Vector2, to: Vector2, up := false, bent := false) -> bool:
 ## How far the look gets from one place to another, from 0 to 1.
 func ray(from: Vector2, to: Vector2, under := false) -> float:
 	var best := 1.0
-	for box: Rect2 in boxes if under else boxes + [TABLE]:
+	for box: Rect2 in boxes if under else boxes + [map.table]:
 		# The giant looks out over the chair it sits in.
 		if not box.grow(0.3).has_point(from):
 			best = minf(best, _hit_box(from, to, box))
-	for thing in rounds:
+	for thing in map.rounds:
 		best = minf(best, _hit_round(from, to, Vector2(thing.x, thing.y), thing.z))
 	return best
 
@@ -172,8 +159,8 @@ func _open_cell(at: Vector2) -> Vector2i:
 func _inside_room(at: Vector2, radius: float, big: bool) -> Vector2:
 	var side := HOLE_WIDTH - radius
 	# Through the hole, for thieves only.
-	if not big and at.y > WALL - radius and absf(at.x - HOLE.x) < HOLE_WIDTH and side > 0:
-		return Vector2(clampf(at.x, HOLE.x - side, HOLE.x + side), minf(at.y, HOLE.y + 3.0))
+	if not big and at.y > WALL - radius and absf(at.x - map.hole.x) < HOLE_WIDTH and side > 0:
+		return Vector2(clampf(at.x, map.hole.x - side, map.hole.x + side), minf(at.y, map.hole.y + 3.0))
 	at.y = clampf(at.y, FRONT, WALL - radius)
 	var half := half_width(at.y)
 	at.x = clampf(at.x, -half, half)

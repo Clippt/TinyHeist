@@ -7,10 +7,12 @@ const PLACES := {
 	"coin": [Vector2.ZERO],
 	"ring": [Vector2.ZERO],
 	"watch": [Vector2(-1.3, 0), Vector2(1.3, 0)],
+	"spoon": [Vector2(-1.3, 0), Vector2(1.3, 0)],
 	"phone": [Vector2(-1.15, -1.32), Vector2(1.15, -1.32), Vector2(-1.15, 1.32), Vector2(1.15, 1.32)],
+	"cheese": [Vector2(-1.15, -1.32), Vector2(1.15, -1.32), Vector2(-1.15, 1.32), Vector2(1.15, 1.32)],
 }
-const REST_HEIGHT := {"coin": 0.12, "ring": 0.38, "watch": 0.22, "phone": 0.18}
-const HELD_HEIGHT := {"coin": 0.74, "ring": 0.86, "watch": 0.70, "phone": 0.72}
+const REST_HEIGHT := {"coin": 0.12, "ring": 0.38, "watch": 0.22, "spoon": 0.24, "phone": 0.18, "cheese": 0.24}
+const HELD_HEIGHT := {"coin": 0.74, "ring": 0.86, "watch": 0.70, "spoon": 0.72, "phone": 0.72, "cheese": 0.62}
 
 var kind := "coin"
 var at := Vector2.ZERO
@@ -131,7 +133,7 @@ func carry(delta: float, room: HeistFloor) -> void:
 			thief.at = thief.at.lerp(spot, 1.0 - exp(-16.0 * delta))
 			thief.velocity = Vector2.ZERO
 			thief.speed = moved.length()
-			var side: Vector2 = Vector2(0, -PLACES[kind][i].y) if kind == "phone" else -PLACES[kind][i]
+			var side: Vector2 = Vector2(0, -PLACES[kind][i].y) if carriers.size() == 4 else -PLACES[kind][i]
 			thief.turn_to(side.angle(), delta)
 
 
@@ -183,10 +185,10 @@ func go_through_hole() -> void:
 			carriers[i].grab_is_new = false
 		carriers[i] = null
 	var tween := create_tween()
-	var end := HeistFloor.spot(HeistFloor.HOLE + Vector2(0, 4.5), 0.5)
+	var end := HeistFloor.spot(HeistFloor.map.hole + Vector2(0, 4.5), 0.5)
 	if is_big():
 		# Turn the long side to the hole, and tilt it to fit.
-		tween.tween_property(self, "position", HeistFloor.spot(HeistFloor.HOLE - Vector2(0, 1.6), 0.9), 0.22)
+		tween.tween_property(self, "position", HeistFloor.spot(HeistFloor.map.hole - Vector2(0, 1.6), 0.9), 0.22)
 		tween.parallel().tween_property(self, "rotation:y", PI / 2, 0.22)
 	tween.tween_property(self, "position", end, 0.4).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 	tween.tween_callback(hide)

@@ -1,24 +1,12 @@
 class_name Heist
 extends Node3D
-## One heist in the living room: the round from the mouse hole and back.
+## One heist in one room: the round from the mouse hole and back.
 
 signal finished(reason: End)
 
 enum End { TIME_UP, LEFT, ALL_CAUGHT, ALL_STOLEN }
 
 const MODELS := HeistFigure.MODELS
-## Where the thieves start, in front of the mouse hole.
-const STARTS: Array[Vector2] = [Vector2(-14.2, 11.6), Vector2(-11.8, 11.6), Vector2(-14.6, 9.9), Vector2(-11.4, 9.9)]
-const COINS: Array[Vector2] = [
-	Vector2(-9.4, 2.0), Vector2(-4.6, 7.4), Vector2(-6.2, -4.6), Vector2(-0.6, -2.6), Vector2(1.6, 10.6), Vector2(4.6, -5.0),
-	Vector2(5.6, 2.0), Vector2(13.4, 3.4), Vector2(9.2, -3.2), Vector2(14.9, 7.6),
-	Vector2(-11.8, -4.4), Vector2(1.8, -6.0), Vector2(-7.6, 11.6), Vector2(11.4, -5.2), Vector2(-15.2, 4.2), Vector2(2.4, -0.4),
-]
-const WATCHES: Array[Vector2] = [Vector2(-3.4, 0.6), Vector2(10.6, 1.6), Vector2(-2.6, -5.0)]
-const PHONE := Vector2(5.4, -1.9)
-## On the table, only for those who climb up.
-const RING := Vector2(-3.3, 7.3)
-const TABLE_COINS: Array[Vector2] = [Vector2(-6.7, 5.7), Vector2(-1.8, 7.0)]
 ## Big loot counts from here, so its carriers don't have to squeeze into the hole.
 const HOLE_REACH := 2.3
 const CAMERA_AT := Vector3(0, 13.5, 21)
@@ -27,15 +15,17 @@ const HINT_TIME := 14.0
 ## The last step of _draw_simpler().
 const SIMPLEST := 4
 
+var map := HeistFloor.map
 var room := HeistFloor.new()
 var thieves: Array[HeistThief] = []
 var loot: Array[HeistLoot] = []
 var giant: HeistGiant
+var cage := HeistCage.new()
 var noise := 0.0
 var score := 0
 var time_left := HeistRules.ROUND_TIME
 ## How many of each kind went through the hole.
-var stolen := {"coin": 0, "ring": 0, "watch": 0, "phone": 0}
+var stolen := {}
 var over := false
 ## How long the way out has been held, from 0 to 1.
 var leaving := 0.0
@@ -64,6 +54,7 @@ var _sight_mesh := ImmediateMesh.new()
 func _ready() -> void:
 	camera.look_at_from_position(CAMERA_AT, CAMERA_TO)
 	%Sun.look_at_from_position(Vector3.ZERO, -Vector3(-0.3933, 0.7429, 0.5419))
+	_furnish()
 	hud.heist = self
 	%Sight.mesh = _sight_mesh
 	%HandShadow.hide()
@@ -82,13 +73,26 @@ func _ready() -> void:
 	giant.got_up.connect(func() -> void: notice.say("It gets up to search the room. Keep out of its sight!", 2.4))
 	giant.peeked.connect(func() -> void: notice.say("It looks under the table!", 1.8))
 	giant.fell_asleep.connect(_on_giant_fell_asleep)
+	giant.let_go.connect(_on_giant_let_go)
 	add_child(giant)
 	Players.controller_lost.connect(_pause.wait_for_controller)
 	InputDevice.changed.connect(_refresh_hints)
 	_refresh_hints()
 	_draw_simpler()
 	%Snore.play()
-	notice.say("Sneak in, grab the loot and bring it back to the mouse hole", 4.0)
+	notice.say("%s! Sneak in, grab the loot and bring it back to the mouse hole" % map.title, 4.0)
+
+
+## The picture of this room, and the shape of its furniture.
+func _furnish() -> void:
+	%Room.mesh = load(map.mesh)
+	%Room.material_override.set_shader_parameter("picture", load(map.picture))
+	for kind in map.kinds():
+		stolen[kind] = 0
+	cage.at = map.cage
+	cage.opened.connect(_on_cage_opened)
+	cage.locked_for_good.connect(_on_locked_for_good)
+	add_child(cage)
 
 
 func _exit_tree() -> void:
@@ -151,6 +155,7 @@ func _process(delta: float) -> void:
 		thief.show_pose(delta)
 	for thing in loot:
 		thing.show_place(delta)
+	cage.show_place(delta)
 	_move_shards(delta)
 	_show_warnings(delta)
 	_keep_smooth()
@@ -165,14 +170,20 @@ func tick(delta: float) -> void:
 		if thing.is_big() and not thing.stolen:
 			_carry(thing, delta)
 	for thief in thieves:
-		if thief.state == HeistThief.State.FREE and not (thief.loot and thief.loot.is_big()):
+		if thief.state == HeistThief.State.FREE and thief.held_by == null and not (thief.loot and thief.loot.is_big()):
 			_walk(thief, delta)
+	for thief in thieves:
+		if thief.held_by:
+			thief.be_held(delta, room)
 	for thief in thieves:
 		_step_on_board(thief)
 	for thing in loot:
 		thing.follow_hands()
 	_quiet_down(delta)
 	giant.tick(delta, thieves, room, noise)
+	if giant.captive:
+		giant.captive.hang(giant.fist(), giant.facing)
+	cage.tick(delta)
 	_leave(delta)
 	if time_left <= 0.0:
 		finish(End.TIME_UP)
@@ -190,7 +201,7 @@ func _add_players() -> void:
 		thief.thief = Players.thief_at(place)
 		thief.device = Players.device_at(place)
 		thief.alone_on_keyboard = keyboards == 1
-		thief.at = STARTS[thieves.size()]
+		thief.at = map.starts[thieves.size()]
 		thief.facing = -PI / 2
 		thief.rope_is_free = _rope_is_free
 		thieves.append(thief)
@@ -247,33 +258,36 @@ func _runs_at_vase(from: Vector2, way: Vector2) -> bool:
 	return absf(way.angle_to(Vector2(room.vase.x, room.vase.y) - from)) < 0.9
 
 
-# --- Grabbing: free a friend first, then loot, then the way out
+# --- Grabbing: open the cage first, then loot, then a rope, then a friend
 
 func _use_grab(thief: HeistThief, delta: float) -> void:
-	thief.freeing = null
-	if thief.state == HeistThief.State.TRAPPED:
-		if thieves.size() == 1:
-			thief.wiggle(delta)
-			if thief.freedom >= 1.0:
-				_free(thief)
+	thief.freeing = false
+	if thief.state != HeistThief.State.FREE:
+		if thief.state == HeistThief.State.CAGED and thieves.size() == 1:
+			cage.freedom += thief.shake(HeistRules.WIGGLE_STEP)
+		return
+	if thief.held_by:
+		if thief.loot and not thief.grabbing:
+			_let_go(thief)
+		_shake_off(thief, delta)
+		return
+	if thief.holding:
+		_hold_on(thief, delta)
 		return
 	if thief.loot:
 		if not thief.grabbing:
 			_let_go(thief)
-		elif not thief.loot.is_big() and thief.height < 0.5 and thief.at.distance_to(HeistFloor.HOLE) < 1.7:
+		elif not thief.loot.is_big() and thief.height < 0.5 and thief.at.distance_to(HeistFloor.map.hole) < 1.7:
 			_steal(thief.loot)
 		return
 	if not thief.grabbing or not thief.on_ground():
 		return
-	for friend in thieves:
-		if friend.state == HeistThief.State.TRAPPED and friend.up == thief.up and friend.at.distance_to(thief.at) < 2.5:
-			thief.freeing = friend
-			thief.turn_to((friend.at - thief.at).angle(), delta)
-			friend.freedom += delta / HeistRules.FREE_TIME
-			if friend.freedom >= 1.0:
-				thief.freeing = null
-				_free(friend)
-			return
+	if can_open_cage(thief):
+		thief.freeing = true
+		thief.grab_is_new = false
+		thief.turn_to((cage.at - thief.at).angle(), delta)
+		cage.help(delta)
+		return
 	if HeistFloor.in_hole(thief.at):
 		return
 	var best: HeistLoot
@@ -293,6 +307,57 @@ func _use_grab(thief: HeistThief, delta: float) -> void:
 		thief.grab_is_new = false
 		thief.start_climbing(rope, 1.0)
 		_play(%CreakSound, 1.7)
+		return
+	var friend := friend_for(thief)
+	if friend and thief.grab_is_new:
+		thief.grab_is_new = false
+		thief.hold(friend)
+		_play(%PickSound, 0.75)
+
+
+func can_open_cage(thief: HeistThief) -> bool:
+	return thief.state == HeistThief.State.FREE and thief.on_ground() and not thief.up and thief.loot == null \
+			and cage.in_reach(thief.at) and not cage.waiting().is_empty()
+
+
+## The nearest friend this thief could push or hold, or null.
+func friend_for(thief: HeistThief) -> HeistThief:
+	if not thief.on_ground() or thief.loot or thief.held_by or thief.holding or HeistFloor.in_hole(thief.at):
+		return null
+	var best: HeistThief
+	for friend in thieves:
+		if friend == thief or friend.up != thief.up or not friend.can_be_held() or HeistFloor.in_hole(friend.at):
+			continue
+		var distance := friend.at.distance_to(thief.at)
+		if distance < HeistRules.HOLD_REACH and (best == null or distance < best.at.distance_to(thief.at)):
+			best = friend
+	return best
+
+
+## Holding a friend: a quick tap pushes them away, holding on takes them along.
+func _hold_on(thief: HeistThief, delta: float) -> void:
+	var friend := thief.holding
+	thief.hold_time += delta
+	if not thief.grabbing:
+		if thief.hold_time < HeistRules.TAP_TIME:
+			thief.push_friend()
+			make_noise(HeistRules.NOISE_PUSH, friend.at, friend)
+			hud.ring(friend.at, 90, friend.height)
+			_play(%BumpSound, 1.3)
+			HeistInput.buzz(friend.device, 0.4, 0.2, 0.15)
+		else:
+			thief.let_friend_go()
+	elif friend.at.distance_to(thief.at) > HeistRules.HOLD_REACH + 0.8 or HeistFloor.in_hole(thief.at):
+		# They got stuck behind something.
+		thief.let_friend_go()
+
+
+func _shake_off(thief: HeistThief, delta: float) -> void:
+	thief.freedom = maxf(0.0, thief.freedom - HeistRules.BREAK_FADE * delta) + thief.shake(HeistRules.BREAK_STEP)
+	if thief.freedom >= 1.0:
+		thief.held_by.let_friend_go()
+		thief.hold_wait = HeistRules.BREAK_WAIT
+		_play(%PickSound, 1.4)
 
 
 ## The free rope this thief could climb from the floor, or -1.
@@ -325,7 +390,7 @@ func _carry(thing: HeistLoot, delta: float) -> void:
 		_bump(thing.at)
 	if thing.velocity.length() > thing.best_speed() * 0.75:
 		make_noise(HeistRules.NOISE_RUSH * delta, thing.at, thing.anyone())
-	if thing.is_lifted() and thing.at.distance_to(HeistFloor.HOLE) < HOLE_REACH + thing.rules().radius * 0.5:
+	if thing.is_lifted() and thing.at.distance_to(HeistFloor.map.hole) < HOLE_REACH + thing.rules().radius * 0.5:
 		_steal(thing)
 
 
@@ -334,16 +399,11 @@ func _steal(thing: HeistLoot) -> void:
 	score += worth
 	stolen[thing.kind] += 1
 	thing.go_through_hole()
-	hud.pop("+%d" % worth, HeistFloor.spot(HeistFloor.HOLE, 3.2), Palette.GOLD)
+	hud.pop("+%d" % worth, HeistFloor.spot(HeistFloor.map.hole, 3.2), Palette.GOLD)
 	hud.pop_score()
 	_play(%LootSound, 1.0 if thing.is_big() else 1.25)
 	if loot.all(func(other: HeistLoot) -> bool: return other.stolen):
 		finish(End.ALL_STOLEN)
-
-
-func _free(thief: HeistThief) -> void:
-	thief.set_free()
-	_play(%PickSound, 0.8)
 
 
 # --- Noise
@@ -352,7 +412,7 @@ func make_noise(amount: float, where: Vector2, maker: HeistThief = null) -> void
 	giant.hear(where, maker)
 	if giant.is_awake():
 		return
-	noise = minf(1.0, noise + amount * HeistRules.noise_share(thieves.size()))
+	noise = minf(1.0, noise + amount * map.noise * HeistRules.noise_share(thieves.size()))
 	_quiet_for = 0.0
 	if noise >= 1.0:
 		giant.wake(where)
@@ -378,10 +438,10 @@ func _step_on_board(thief: HeistThief) -> void:
 	if board != -1 and board != thief.board and thief.state == HeistThief.State.FREE:
 		make_noise(HeistRules.NOISE_BOARD, thief.at, thief)
 		hud.ring(thief.at, 130)
-		hud.pop("Creak!", HeistFloor.spot(thief.at, 2.2), Palette.CREAM)
+		hud.pop(map.board_word, HeistFloor.spot(thief.at, 2.2), Palette.CREAM)
 		_play(%CreakSound, randf_range(0.9, 1.15))
 		var tween := create_tween()
-		tween.tween_property(_boards[board], "rotation:z", 0.07 * signf(HeistFloor.BOARDS[board].x - thief.at.x + 0.01), 0.07)
+		tween.tween_property(_boards[board], "rotation:z", 0.07 * signf(HeistFloor.map.boards[board].x - thief.at.x + 0.01), 0.07)
 		tween.tween_property(_boards[board], "rotation:z", 0.0, 0.25)
 	thief.board = board
 
@@ -465,14 +525,54 @@ func _on_hand_down(where: Vector2) -> void:
 func _catch(thief: HeistThief) -> void:
 	if thief.loot:
 		_let_go(thief)
-	thief.trap()
-	_play(%GlassSound)
+	thief.be_caught()
+	_play(%SpottedSound, 0.7)
 	HeistInput.buzz(thief.device, 1.0, 1.0, 0.6)
 	var free := thieves.any(func(other: HeistThief) -> bool: return other.state == HeistThief.State.FREE)
-	giant.caught(thief, free)
+	if giant.state == HeistGiant.State.GRABBING:
+		giant.take(thief)
+	else:
+		cage.put_in(thief)
 	_refresh_hints()
 	if not free and thieves.size() > 1:
 		finish(End.ALL_CAUGHT)
+	elif thieves.size() > 1:
+		notice.say("P%d is caught, and off to the cage!" % (thief.place + 1), 2.2)
+	else:
+		notice.say("Caught! It takes you to the cage", 2.2)
+
+
+func _on_giant_let_go(thief: HeistThief) -> void:
+	cage.put_in(thief)
+	_play(%GlassSound, 0.8)
+	hud.ring(cage.at, 170)
+	if over:
+		return
+	if thieves.size() > 1:
+		notice.say("Free P%d from the cage within %d seconds!" % [thief.place + 1, int(HeistRules.CAGE_TIME)], 3.0)
+	else:
+		notice.say("Shake the cage open within %d seconds!" % int(HeistRules.CAGE_TIME), 3.0)
+
+
+func _on_cage_opened(prisoners: Array[HeistThief]) -> void:
+	_play(%GlassSound, 1.3)
+	_play(%PickSound, 0.8)
+	hud.pop("Free!", HeistFloor.spot(cage.at, 3.6), Palette.GOLD)
+	var way := (Vector2.ZERO - cage.at).angle()
+	for i in prisoners.size():
+		var to := cage.at + Vector2.from_angle(way + (i - (prisoners.size() - 1) / 2.0) * 0.6) * (HeistCage.SIZE + 1.0)
+		prisoners[i].hop_out(room.push_out(to, HeistThief.RADIUS))
+	_refresh_hints()
+
+
+func _on_locked_for_good(thief: HeistThief) -> void:
+	if over:
+		return
+	_play(%GlassSound, 0.6)
+	if thieves.size() == 1:
+		finish(End.ALL_CAUGHT)
+	else:
+		notice.say("Too late! P%d stays locked up" % (thief.place + 1), 2.6)
 
 
 func _on_giant_fell_asleep() -> void:
@@ -511,7 +611,7 @@ func finish(reason: End) -> void:
 	_hints.hide()
 	notice.say({
 		End.TIME_UP: "Time's up!", End.LEFT: "Everyone out!",
-		End.ALL_CAUGHT: "The giant caught everyone!", End.ALL_STOLEN: "You stole everything!",
+		End.ALL_CAUGHT: "The giant caught everyone!" if thieves.size() > 1 else "Locked up!", End.ALL_STOLEN: "You stole everything!",
 	}[reason], 1.6)
 	finished.emit(reason)
 	await get_tree().create_timer(1.7, false).timeout
@@ -521,19 +621,19 @@ func finish(reason: End) -> void:
 # --- What you see
 
 func _add_loot() -> void:
-	for at in COINS.slice(0, HeistRules.COINS + HeistRules.COINS_EACH * thieves.size()):
+	for at in map.coins.slice(0, HeistRules.COINS + HeistRules.COINS_EACH * thieves.size()):
 		_add_one("coin", at)
-	for at in WATCHES.slice(0, 2 if thieves.size() < 3 else 3):
-		_add_one("watch", at)
-	_add_one("phone", PHONE)
-	_add_one("ring", RING, true)
-	for at in TABLE_COINS:
+	for at in map.pairs.slice(0, 2 if thieves.size() < 3 else 3):
+		_add_one(map.pair_kind, at)
+	_add_one(map.team_kind, map.team)
+	_add_one("ring", map.ring, true)
+	for at in map.table_coins:
 		_add_one("coin", at, true)
-	for i in HeistFloor.ROPES.size():
-		_add_model("rope", HeistFloor.spot(HeistFloor.ROPES[i] + HeistFloor.ROPE_WAYS[i] * 0.48)).rotation.y = (-HeistFloor.ROPE_WAYS[i]).angle()
-	for at in HeistFloor.BOARDS:
-		_boards.append(_add_model("board", HeistFloor.spot(at)))
-	_vase = _add_model("vase", HeistFloor.spot(Vector2(room.vase.x, room.vase.y), 0.05))
+	for i in map.ropes.size():
+		_add_model("rope", HeistFloor.spot(map.ropes[i] + map.rope_ways[i] * 0.48)).rotation.y = (-map.rope_ways[i]).angle()
+	for at in map.boards:
+		_boards.append(_add_model(map.board_model, HeistFloor.spot(at)))
+	_vase = _add_model(map.vase_model, HeistFloor.spot(Vector2(room.vase.x, room.vase.y), 0.05))
 
 
 func _add_one(kind: String, at: Vector2, up := false) -> void:
@@ -562,13 +662,13 @@ func _refresh_hints() -> void:
 	if giant.is_awake():
 		_hints.hints = [["Stick" if device >= 0 else "Arrows", "Run and hide"]]
 		if thieves.size() > 1:
-			_hints.hints += [[grab, "Hold to free a friend"]]
+			_hints.hints += [[grab, "Hold at the cage to free a friend"]]
 	elif device >= 0:
 		_hints.hints = [["Stick", "Push a little to sneak, fully to run"], [grab, "Hold to grab, or climb a rope"]]
 	elif thieves[0].alone_on_keyboard:
 		_hints.hints = [["WASD", "Run"], ["Shift", "Sneak"], [grab, "Hold to grab, or climb a rope"], ["Esc", "Pause"]]
 	else:
-		_hints.hints = [["WASD", "P1"], ["Arrows", "P2"], ["Shift", "Sneak"], ["Space / Enter", "Grab or climb"]]
+		_hints.hints = [["WASD", "P1"], ["Arrows", "P2"], ["Shift", "Sneak"], ["Space / Enter", "Grab, climb, push"]]
 
 
 func _show_warnings(delta: float) -> void:
@@ -592,7 +692,7 @@ func _show_warnings(delta: float) -> void:
 ## Paints what the giant can see on the floor.
 func _show_sight() -> void:
 	_sight_mesh.clear_surfaces()
-	if not giant.is_looking():
+	if not giant.is_looking() and not giant.is_opening_eyes():
 		return
 	var hunting := giant.state == HeistGiant.State.HUNTING
 	var material: ShaderMaterial = %Sight.material_override
@@ -600,13 +700,26 @@ func _show_sight() -> void:
 	material.set_shader_parameter("strength", 0.30 if hunting else 0.5)
 	var from := giant.eyes()
 	var width := giant.look_width()
-	var reach: float = {HeistGiant.State.HUNTING: 14.0, HeistGiant.State.SEARCHING: HeistRules.SEARCH_SIGHT}.get(giant.state, 34.0)
-	var rays := 56
+	var side := maxf(width, HeistRules.NEAR_WIDTH) if not giant.bent else width
 	_sight_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	# A wide short piece beside the long one: that close it notices everyone.
+	for piece: Array in [[-side, -width, 10, HeistRules.NEAR_SIGHT], [-width, width, 56, _sight_reach()], [width, side, 10, HeistRules.NEAR_SIGHT]]:
+		if piece[0] < piece[1]:
+			_add_sight(from, piece[0], piece[1], piece[2], piece[3])
+	_sight_mesh.surface_end()
+	if not giant.bent:
+		_show_sight_on_table(from, width, _sight_reach())
+
+
+func _sight_reach() -> float:
+	return minf(giant.sight(giant.look), 14.0 if giant.state == HeistGiant.State.HUNTING else INF)
+
+
+func _add_sight(from: Vector2, first: float, end_angle: float, rays: int, reach: float) -> void:
 	var last := Vector2.ZERO
 	var last_part := 0.0
 	for i in rays + 1:
-		var way := Vector2.from_angle(giant.look + lerpf(-width, width, float(i) / rays))
+		var way := Vector2.from_angle(giant.look + lerpf(first, end_angle, float(i) / rays))
 		var part := room.ray(from, from + way * reach, giant.bent)
 		var end := from + way * reach * part
 		if i > 0:
@@ -615,9 +728,6 @@ func _show_sight() -> void:
 				_sight_mesh.surface_add_vertex(HeistFloor.spot(corner[0], 0.08))
 		last = end
 		last_part = part
-	_sight_mesh.surface_end()
-	if not giant.bent:
-		_show_sight_on_table(from, width, reach)
 
 
 ## The table top is higher, so the giant sees all of it that lies in front of it.
@@ -625,7 +735,7 @@ func _show_sight_on_table(from: Vector2, width: float, reach: float) -> void:
 	var cone := PackedVector2Array([from])
 	for i in 13:
 		cone.append(from + Vector2.from_angle(giant.look + lerpf(-width, width, i / 12.0)) * reach)
-	var table := HeistFloor.TABLE
+	var table := HeistFloor.map.table
 	var corners := PackedVector2Array([table.position, Vector2(table.end.x, table.position.y), table.end, Vector2(table.position.x, table.end.y)])
 	for piece in Geometry2D.intersect_polygons(cone, corners):
 		var points := Geometry2D.triangulate_polygon(piece)

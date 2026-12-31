@@ -94,6 +94,7 @@ func _show_everything() -> void:
 		_show_name(thief)
 		_show_help(thief)
 	_show_climb()
+	_show_cage()
 	_show_pops()
 	_show_score()
 	if heist.giant.is_hunting():
@@ -113,7 +114,7 @@ func _draw_rings() -> void:
 
 ## An arrow over the mouse hole while someone carries loot, and the way out when all are home.
 func _show_hole_sign() -> void:
-	var over := on_screen(HeistFloor.spot(HeistFloor.HOLE, 3.5))
+	var over := on_screen(HeistFloor.spot(HeistFloor.map.hole, 3.5))
 	if heist.can_leave():
 		_show_hold("leave", over - Vector2(-40, 40), heist.leaving, "Hold to leave", heist.thieves[0].device)
 		return
@@ -135,7 +136,7 @@ func _paint_arrow(canvas: CanvasItem) -> void:
 func _show_needs(loot: HeistLoot, index: int) -> void:
 	var needs := loot.needs()
 	var width := 26.0 + needs * 40 + 90
-	var center := on_screen(loot.position + Vector3(0, 0.3, 0)) + Vector2(0, -92 if loot.kind == "watch" else -104)
+	var center := on_screen(loot.position + Vector3(0, 0.3, 0)) + Vector2(0, -92 if loot.carriers.size() == 2 else -104)
 	if loot.hands() > 0:
 		center.y -= 66
 	center.x = clampf(center.x, width / 2 + 10, size.x - width / 2 - 10)
@@ -169,35 +170,73 @@ func _show_climb() -> void:
 	for thief in heist.thieves:
 		var rope := heist.rope_for(thief)
 		if rope != -1:
-			_show_hold("climb%d" % thief.place, on_screen(HeistFloor.spot(HeistFloor.ROPES[rope], 0.0)) + Vector2(0, 74), 0.0, "Climb", thief.device)
+			_show_hold("climb%d" % thief.place, on_screen(HeistFloor.spot(HeistFloor.map.ropes[rope], 0.0)) + Vector2(0, 74), 0.0, "Climb", thief.device)
 
 
 func _show_name(thief: HeistThief) -> void:
 	var over := on_screen(HeistFloor.spot(thief.at, 0.05 + thief.height + HeistThief.HEIGHTS[thief.thief])) + Vector2(0, -22)
-	if thief.state == HeistThief.State.TRAPPED:
-		over = on_screen(HeistFloor.spot(thief.at, thief.height + 3.2)) + Vector2(0, -24)
-	_part(Layer.NAMES, "name%d" % thief.place).show_as(true, over, _paint_name.bind(thief.place))
+	if thief.state in [HeistThief.State.CAGED, HeistThief.State.OUT]:
+		over = _over_cage() + Vector2((heist.cage.prisoners.find(thief) - (heist.cage.prisoners.size() - 1) / 2.0) * 84, -24)
+	var out := thief.state == HeistThief.State.OUT
+	_part(Layer.NAMES, "name%d" % thief.place).show_as(out, over, _paint_name.bind(thief.place, out))
 	if thief.hunted:
 		var beat := 1.0 + 0.12 * absf(sin(Time.get_ticks_msec() * 0.008))
 		_show_sign("hunted%d" % thief.place, over + Vector2(0, -80), beat, "!", Palette.RED)
 
 
-func _paint_name(canvas: CanvasItem, place: int) -> void:
+func _paint_name(canvas: CanvasItem, place: int, out: bool) -> void:
 	canvas.draw_colored_polygon([Vector2(-11, 14), Vector2(11, 14), Vector2(0, 31)], Color.WHITE)
-	Shapes.new().pill(Rect2(-37, -24, 74, 44), Color.WHITE).pill(Rect2(-33, -20, 66, 36), Thieves.COLORS[place]).draw(canvas)
-	Paint.text(canvas, Rect2(-40, -21, 80, 36), "P%d" % (place + 1), 28, Thieves.TEXT_COLORS[place])
+	Shapes.new().pill(Rect2(-37, -24, 74, 44), Color.WHITE).pill(Rect2(-33, -20, 66, 36), Color("6a6f94") if out else Thieves.COLORS[place]).draw(canvas)
+	Paint.text(canvas, Rect2(-40, -21, 80, 36), "P%d" % (place + 1), 28, Color.WHITE if out else Thieves.TEXT_COLORS[place])
 
 
+## What a thief can do with a friend, until it has done it, and how to get out of a friend's arms.
 func _show_help(thief: HeistThief) -> void:
-	if thief.state != HeistThief.State.TRAPPED:
+	var over := on_screen(HeistFloor.spot(thief.at, thief.height)) + Vector2(0, 74)
+	if thief.held_by and thief.held_by.hold_time > HeistRules.TAP_TIME * 2:
+		_show_hold("held%d" % thief.place, over, thief.freedom, "Shake free", thief.device, true)
+	elif thief.holds < 2 and _can_learn_push(thief) and not heist.can_open_cage(thief) and heist.rope_for(thief) == -1 and not heist.giant.is_awake():
+		_show_hold("push%d" % thief.place, over, 0.0, "Tap: push   Hold: drag", thief.device)
+
+
+## Two thieves side by side share one sign.
+func _can_learn_push(thief: HeistThief) -> bool:
+	var friend := heist.friend_for(thief)
+	return friend != null and not (friend.place < thief.place and friend.holds < 2 and heist.friend_for(friend) == thief)
+
+
+func _over_cage() -> Vector2:
+	return on_screen(HeistFloor.spot(heist.cage.at, 4.4))
+
+
+## How to open the cage, and how long there still is to do it.
+func _show_cage() -> void:
+	var waiting := heist.cage.waiting()
+	if waiting.is_empty():
 		return
-	var id := "help%d" % thief.place
-	var over := on_screen(HeistFloor.spot(thief.at, thief.height + 3.2)) + Vector2(0, -98)
+	var over := _over_cage()
+	var left := heist.cage.time_left()
 	if heist.thieves.size() == 1:
-		_show_hold(id, over, thief.freedom, "Shake left and right!", thief.device, true)
+		_show_hold("cage", over + Vector2(0, -98), heist.cage.freedom, "Shake left and right!", waiting[0].device, true)
 	else:
-		var friend := heist.thieves.filter(func(other: HeistThief) -> bool: return other.freeing == thief)
-		_show_hold(id, over, thief.freedom, "Hold to free", friend[0].device if friend else heist.shown_device())
+		var friend := heist.thieves.filter(func(other: HeistThief) -> bool: return other.freeing)
+		if friend.is_empty():
+			friend = heist.thieves.filter(heist.can_open_cage)
+		_show_hold("cage", over + Vector2(0, -98), heist.cage.freedom, "Hold to free", friend[0].device if friend else heist.shown_device())
+	var seconds := ceili(left)
+	var hurry := left < 10.0
+	var part := _part(Layer.HELP, "cage_time")
+	part.scale = Vector2.ONE * (1.0 + (0.12 * absf(sin(Time.get_ticks_msec() * 0.008)) if hurry else 0.0))
+	# Under the cage, as a bar that runs out.
+	part.show_as([seconds, hurry, roundi(left * 4)], on_screen(HeistFloor.spot(heist.cage.at - Vector2(0, HeistCage.SIZE), 0.0)) + Vector2(0, 40),
+			_paint_cage_time.bind(seconds, left / HeistRules.CAGE_TIME, hurry))
+
+
+func _paint_cage_time(canvas: CanvasItem, seconds: int, part: float, hurry: bool) -> void:
+	var color := Palette.RED if hurry else Palette.GOLD
+	Shapes.new().pill(Rect2(-104, -28, 208, 56), Color.WHITE).pill(Rect2(-100, -24, 200, 48), Palette.INK) \
+			.pill(Rect2(-88, -9, 104, 18), DARK).pill(Rect2(-88, -9, maxf(18.0, 104 * part), 18), color).draw(canvas)
+	Paint.text(canvas, Rect2(14, -24, 78, 48), "%d s" % seconds, 34, Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 ## A button to hold, with a gold ring that fills up.

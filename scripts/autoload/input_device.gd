@@ -72,7 +72,7 @@ func is_playstation(controller := last_controller) -> bool:
 func button_name(xbox_name: String, controller := last_controller) -> String:
 	if not is_playstation(controller):
 		return xbox_name
-	return {"A": "Cross", "B": "Circle"}.get(xbox_name, xbox_name)
+	return {"A": "Cross", "B": "Circle", "Y": "Triangle"}.get(xbox_name, xbox_name)
 
 
 static func is_playstation_name(controller_name: String) -> bool:

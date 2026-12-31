@@ -10,30 +10,26 @@ signal hand_down(at: Vector2)
 signal stepped
 signal gave_up
 signal fell_asleep
+signal let_go(thief: HeistThief)
 
-enum State { ASLEEP, WAKING, LOOKING, RISING, SEARCHING, HUNTING, GRABBING, GOING_BACK, SITTING_DOWN }
+enum State { ASLEEP, WAKING, LOOKING, RISING, SEARCHING, HUNTING, GRABBING, GOING_BACK, SITTING_DOWN, LIFTING, CARRYING, PUTTING }
 
 ## The hand lands this far in front of the giant, and a little to its right.
 const HAND := Vector2(4.10, -0.38)
 const WALK_CYCLE := 4.54
-## Where it goes to search: the place it stands, then what it looks at.
-const STOPS: Array[Array] = [
-	[Vector2(-8.6, 1.4), Vector2(-11.6, -4.4)],
-	[Vector2(8.6, -5.6), Vector2(14.0, -5.2)],
-	[Vector2(-10.4, 9.4), Vector2(-14.8, 12.4)],
-	[Vector2(0.6, -3.6), Vector2(-4.0, -6.0)],
-	[Vector2(14.2, 3.4), Vector2(15.0, 8.6)],
-]
-## From here it bends down and looks under the table.
-const PEEK: Array = [Vector2(-11.2, 7.0), Vector2(-4.4, 7.2)]
+## The bone of its right hand, and the middle of the fist on it.
+const HAND_BONE := 9
+const FIST := Vector3(0.19, 0.0, -0.06)
 
 var state := State.ASLEEP
-var at := HeistFloor.CHAIR
+var at := HeistFloor.map.chair
 var facing := -PI / 2
 ## Where it looks, and how wide.
 var look := -PI / 2
 var hunt_left := 0.0
 var target: HeistThief
+## The thief in its fist.
+var captive: HeistThief
 ## Seconds since it last saw anyone.
 var unseen := 0.0
 ## Where the hand is going to land, while it is coming down.
@@ -58,7 +54,6 @@ var _stop_time := -1.0
 var _path := PackedVector2Array()
 var _path_wait := 0.0
 var _switch_wait := 0.0
-var _slide := Vector2.ZERO
 
 @onready var figure := HeistFigure.new()
 
@@ -80,19 +75,38 @@ func is_hunting() -> bool:
 
 ## True while it can notice someone.
 func is_looking() -> bool:
-	return state in [State.LOOKING, State.HUNTING] or (state == State.SEARCHING and (not is_peeking() or bent))
+	return state in [State.LOOKING, State.HUNTING, State.GOING_BACK] or (state == State.RISING and target == null) \
+			or (state == State.SEARCHING and (not is_peeking() or bent))
+
+
+## True while its eyes open. Whoever is in front of it at the end of that is chased.
+func is_opening_eyes() -> bool:
+	return state == State.WAKING and _time > HeistRules.WAKE_TIME * 0.45
 
 
 func look_width() -> float:
-	return {State.LOOKING: HeistRules.LOOK_WIDTH, State.SEARCHING: HeistRules.SEARCH_WIDTH}.get(state, HeistRules.HUNT_WIDTH)
+	return {
+		State.WAKING: HeistRules.WAKE_WIDTH, State.LOOKING: HeistRules.LOOK_WIDTH, State.RISING: HeistRules.LOOK_WIDTH,
+		State.SEARCHING: HeistRules.SEARCH_WIDTH, State.GOING_BACK: HeistRules.SEARCH_WIDTH,
+	}.get(state, HeistRules.HUNT_WIDTH)
+
+
+## How far it sees this way, before furniture gets in between. What is drawn on the floor uses this too.
+func sight(angle: float) -> float:
+	var off := absf(angle_difference(look, angle))
+	if off <= look_width():
+		return {
+			State.WAKING: HeistRules.WAKE_SIGHT, State.SEARCHING: HeistRules.SEARCH_SIGHT, State.GOING_BACK: HeistRules.SEARCH_SIGHT,
+		}.get(state, HeistRules.LOOK_SIGHT)
+	return HeistRules.NEAR_SIGHT if off <= HeistRules.NEAR_WIDTH and not bent else 0.0
 
 
 func is_peeking() -> bool:
-	return _stop_time >= 0.0 and not stops.is_empty() and stops[0] == PEEK
+	return _stop_time >= 0.0 and not stops.is_empty() and stops[0] == HeistFloor.map.peek
 
 
 func eyes() -> Vector2:
-	return HeistFloor.CHAIR_FRONT + Vector2(0, 1.2) if state in [State.WAKING, State.LOOKING] else at
+	return HeistFloor.map.chair_front + Vector2(0, 1.2) if state in [State.ASLEEP, State.WAKING, State.LOOKING] else at
 
 
 func wake(noise_at := Vector2.INF) -> void:
@@ -118,11 +132,23 @@ func hear(from: Vector2, maker: HeistThief = null) -> void:
 			_hunt(maker)
 
 
-## Called after catching someone: look for the others for a moment.
-func caught(thief: HeistThief, anyone_left: bool) -> void:
-	if target == thief:
-		target = null
-	unseen = HeistRules.LOSE_TIME * (0.4 if anyone_left else 1.0)
+## The hand came down on someone: up they go, and off to the cage.
+func take(thief: HeistThief) -> void:
+	_forget_target()
+	captive = thief
+	_stop_searching()
+	_go(State.LIFTING)
+
+
+## Where the fist is, as a place in the room.
+func fist() -> Vector3:
+	return figure.point_on(HAND_BONE, FIST)
+
+
+func _forget_target() -> void:
+	if target:
+		target.hunted = false
+	target = null
 
 
 func tick(delta: float, thieves: Array[HeistThief], room: HeistFloor, noise: float) -> void:
@@ -133,7 +159,10 @@ func tick(delta: float, thieves: Array[HeistThief], room: HeistFloor, noise: flo
 		State.WAKING:
 			if _time >= HeistRules.WAKE_TIME:
 				_seen_for.clear()
+				var in_front := _nearest_in_sight(thieves, room)
 				_go(State.LOOKING)
+				if in_front:
+					_start_hunt(in_front)
 		State.LOOKING:
 			_look_around(delta)
 			_notice(delta, thieves, room)
@@ -142,7 +171,10 @@ func tick(delta: float, thieves: Array[HeistThief], room: HeistFloor, noise: flo
 				got_up.emit()
 		State.RISING:
 			var up := clampf(_time / HeistRules.RISE_TIME, 0.0, 1.0)
-			at = HeistFloor.CHAIR.lerp(HeistFloor.CHAIR_FRONT, smoothstep(0.25, 0.95, up))
+			at = HeistFloor.map.chair.lerp(HeistFloor.map.chair_front, smoothstep(0.25, 0.95, up))
+			look = facing
+			if target == null:
+				_notice(delta, thieves, room)
 			if up >= 1.0:
 				unseen = 0.0
 				if target:
@@ -157,17 +189,30 @@ func tick(delta: float, thieves: Array[HeistThief], room: HeistFloor, noise: flo
 		State.GRABBING:
 			_grab(delta, room)
 		State.GOING_BACK:
-			walked = _walk_to(HeistFloor.CHAIR_FRONT, HeistRules.CALM_SPEED, delta, room)
-			if at.distance_to(HeistFloor.CHAIR_FRONT) < 0.35:
-				at = HeistFloor.CHAIR_FRONT
+			walked = _walk_to(HeistFloor.map.chair_front, HeistRules.CALM_SPEED, delta, room)
+			look = facing + 0.3 * sin(figure.phase * TAU)
+			if at.distance_to(HeistFloor.map.chair_front) < 0.35:
+				at = HeistFloor.map.chair_front
 				facing = rotate_toward(facing, -PI / 2, 4.0 * delta)
 				if absf(angle_difference(facing, -PI / 2)) < 0.02:
 					_go(State.SITTING_DOWN)
+			_notice(delta, thieves, room)
 		State.SITTING_DOWN:
 			var down := clampf(_time / HeistRules.RISE_TIME, 0.0, 1.0)
-			at = HeistFloor.CHAIR_FRONT.lerp(HeistFloor.CHAIR, smoothstep(0.05, 0.75, down))
+			at = HeistFloor.map.chair_front.lerp(HeistFloor.map.chair, smoothstep(0.05, 0.75, down))
 			if down >= 1.0:
 				_fall_asleep()
+		State.LIFTING:
+			if _time >= HeistRules.LIFT_TIME:
+				_go(State.CARRYING)
+		State.CARRYING:
+			walked = _walk_to(HeistFloor.map.cage_stand, HeistRules.CARRY_SPEED, delta, room)
+			# When it can't get any closer, its arm is long enough.
+			if at.distance_to(HeistFloor.map.cage_stand) < 0.5 or (_time > 1.0 and walked < 0.1 * HeistRules.CARRY_SPEED * delta):
+				hand = HeistFloor.map.cage
+				_go(State.PUTTING)
+		State.PUTTING:
+			_put_in_cage(delta, thieves, room)
 	if is_hunting():
 		hunt_left = maxf(0.0, hunt_left - delta)
 	_show_pose(delta, noise, walked)
@@ -182,7 +227,7 @@ func _go(new_state: State) -> void:
 
 func _fall_asleep() -> void:
 	target = null
-	at = HeistFloor.CHAIR
+	at = HeistFloor.map.chair
 	facing = -PI / 2
 	_go(State.ASLEEP)
 	fell_asleep.emit()
@@ -193,11 +238,11 @@ func _start_search() -> void:
 	stops.clear()
 	if _woken_by != Vector2.INF:
 		stops.append([_woken_by, _woken_by])
-	var others := STOPS.duplicate()
+	var others := HeistFloor.map.stops.duplicate()
 	others.shuffle()
 	# Under the table is a good place to hide, but not every time.
 	if randf() < 0.6:
-		others.insert(randi_range(0, 1), PEEK)
+		others.insert(randi_range(0, 1), HeistFloor.map.peek)
 	for other: Array in others:
 		if stops.size() < HeistRules.SEARCH_STOPS:
 			stops.append(other)
@@ -236,14 +281,14 @@ func _search(delta: float, room: HeistFloor) -> float:
 	var focus: Vector2 = stops[0][1]
 	if _stop_time < 0.0:
 		# A noise is checked from a few steps away.
-		var near := 3.4 if place == focus else 0.15 if stops[0] == PEEK else 0.6
+		var near := 3.4 if place == focus else 0.15 if stops[0] == HeistFloor.map.peek else 0.6
 		var walked := _walk_to(place, HeistRules.SEARCH_SPEED, delta, room) if at.distance_to(place) > near else 0.0
 		look = facing + 0.42 * sin(figure.phase * TAU)
 		# When it can't get any closer, it looks from there.
 		if walked > 0.1 * HeistRules.SEARCH_SPEED * delta:
 			return walked
 		_stop_time = 0.0
-		if stops[0] == PEEK:
+		if stops[0] == HeistFloor.map.peek:
 			peeked.emit()
 	_stop_time += delta
 	var length := HeistRules.STOP_TIME
@@ -276,18 +321,31 @@ func _notice(delta: float, thieves: Array[HeistThief], room: HeistFloor) -> void
 	for thief in thieves:
 		if _can_hunt(thief) and sees(thief, room):
 			_seen_for[thief] = _seen_for.get(thief, 0.0) + delta
-			if _seen_for[thief] >= HeistRules.NOTICE_TIME:
-				hunt_left = HeistRules.HUNT_TIME
-				_hunt(thief)
-				if state == State.LOOKING:
-					facing = -PI / 2
-					_go(State.RISING)
-				else:
-					_stop_searching()
-					_go(State.HUNTING)
+			var near := thief.at.distance_to(eyes()) < HeistRules.NEAR_SIGHT
+			if _seen_for[thief] >= (HeistRules.NOTICE_NEAR_TIME if near else HeistRules.NOTICE_TIME):
+				_start_hunt(thief)
 				return
 		else:
 			_seen_for[thief] = maxf(0.0, _seen_for.get(thief, 0.0) - delta * 0.5)
+
+
+func _start_hunt(thief: HeistThief) -> void:
+	hunt_left = HeistRules.HUNT_TIME
+	_hunt(thief)
+	if state == State.LOOKING:
+		facing = -PI / 2
+		_go(State.RISING)
+	elif state != State.RISING:
+		_stop_searching()
+		_go(State.HUNTING)
+
+
+func _nearest_in_sight(thieves: Array[HeistThief], room: HeistFloor) -> HeistThief:
+	var best: HeistThief
+	for thief in thieves:
+		if _can_hunt(thief) and sees(thief, room) and (best == null or thief.at.distance_to(eyes()) < best.at.distance_to(eyes())):
+			best = thief
+	return best
 
 
 func _can_hunt(thief: HeistThief) -> bool:
@@ -296,11 +354,7 @@ func _can_hunt(thief: HeistThief) -> bool:
 
 func sees(thief: HeistThief, room: HeistFloor) -> bool:
 	var way := thief.at - eyes()
-	if absf(angle_difference(look, way.angle())) > look_width() and not (state == State.HUNTING and way.length() < 3.0):
-		return false
-	if state == State.SEARCHING and way.length() > HeistRules.SEARCH_SIGHT:
-		return false
-	return room.can_see(eyes(), thief.at, thief.up, bent)
+	return way.length() <= sight(way.angle()) and room.can_see(eyes(), thief.at, thief.up, bent)
 
 
 func _hunt(thief: HeistThief) -> void:
@@ -342,7 +396,6 @@ func _chase(delta: float, thieves: Array[HeistThief], room: HeistFloor) -> float
 			_go(State.GRABBING)
 			hand = target.at + target.velocity * 0.15
 			hand_up = target.height > HeistFloor.TABLE_TOP * 0.5
-			_slide = at
 			return 0.0
 		if way.length() < 2.4:
 			facing = rotate_toward(facing, way.angle(), 3.2 * delta)
@@ -360,15 +413,36 @@ func _grab(delta: float, room: HeistFloor) -> void:
 	if part < HeistRules.GRAB_AIM and target and target.up == hand_up and room.can_see(at, target.at, target.up):
 		hand = hand.move_toward(target.at, HeistRules.GRAB_FOLLOW_SPEED * delta)
 	if part < HeistRules.GRAB_HIT:
-		# Turn and shuffle so that the hand comes down right on the shadow.
-		var turn := (hand - at).angle() - HAND.angle()
-		facing = lerp_angle(facing, turn, 1.0 - exp(-9.0 * delta))
-		var stand := hand - HAND.rotated((hand - at).angle() - HAND.angle())
-		at = at.move_toward(room.push_out(stand, 0.7, true), 5.5 * delta)
+		_reach_for_hand(delta, room)
 	if before < HeistRules.GRAB_HIT * HeistRules.GRAB_TIME and _time >= HeistRules.GRAB_HIT * HeistRules.GRAB_TIME:
 		hand_down.emit(hand)
-	if part >= 1.0:
+	if part >= 1.0 and state == State.GRABBING:
 		_go(State.HUNTING)
+
+
+## Turns and shuffles so that the hand comes down right where it should.
+func _reach_for_hand(delta: float, room: HeistFloor) -> void:
+	var turn := (hand - at).angle() - HAND.angle()
+	facing = lerp_angle(facing, turn, 1.0 - exp(-9.0 * delta))
+	at = at.move_toward(room.push_out(hand - HAND.rotated(turn), 0.7, true), 5.5 * delta)
+
+
+func _put_in_cage(delta: float, thieves: Array[HeistThief], room: HeistFloor) -> void:
+	if captive:
+		_reach_for_hand(delta, room)
+		if _time >= HeistRules.PUT_DROP * HeistRules.PUT_TIME:
+			var thief := captive
+			captive = null
+			let_go.emit(thief)
+	if _time < HeistRules.PUT_TIME:
+		return
+	if thieves.any(func(thief: HeistThief) -> bool: return thief.state == HeistThief.State.FREE):
+		# One look around for the others, then it is tired again.
+		_woken_by = Vector2.INF
+		_start_search()
+		stops = stops.slice(0, 1)
+	else:
+		_go(State.GOING_BACK)
 
 
 func _walk_to(goal: Vector2, speed: float, delta: float, room: HeistFloor) -> float:
@@ -435,17 +509,25 @@ func _show_pose(delta: float, noise: float, walked := 0.0) -> void:
 			figure.play("grab_table" if hand_up else "grab", 0.15)
 			figure.phase = _time / HeistRules.GRAB_TIME
 			loops = false
+		State.LIFTING:
+			figure.play("lift_table" if hand_up else "lift", 0.08)
+			figure.phase = _time / HeistRules.LIFT_TIME
+			loops = false
+		State.PUTTING:
+			figure.play("put", 0.2)
+			figure.phase = _time / HeistRules.PUT_TIME
+			loops = false
 		State.SEARCHING when is_peeking():
 			figure.play("peek", 0.2)
 			figure.phase = minf(_stop_time, HeistRules.PEEK_TIME - _stop_time) / (HeistRules.PEEK_DOWN * 0.9)
 			loops = false
 		_:
-			if walked > 0.0:
+			if walked > 0.0 or state == State.CARRYING:
 				var before := figure.phase
-				if figure.clip not in ["walk", "calm", "prowl"]:
+				if figure.clip not in ["walk", "calm", "prowl", "bring"]:
 					before = 0.0
 					figure.phase = 0.0
-				figure.play({State.HUNTING: "walk", State.SEARCHING: "prowl"}.get(state, "calm"), 0.25)
+				figure.play({State.HUNTING: "walk", State.SEARCHING: "prowl", State.CARRYING: "bring"}.get(state, "calm"), 0.25)
 				figure.phase += walked / WALK_CYCLE
 				if int(before * 2) != int(figure.phase * 2):
 					stepped.emit()

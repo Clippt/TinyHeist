@@ -23,13 +23,15 @@ static func pill(canvas: CanvasItem, rect: Rect2, color: Color, radius := -1) ->
 
 
 ## A picture of a button, starting at [param left] and centred on that height.
-## "A", "B", "Menu" and the PlayStation symbols are round controller buttons, "Stick" is the left stick, "Arrows" is left and right, anything else is a key.
+## "A", "B", "Y", "Menu" and the PlayStation symbols are round controller buttons, "Stick" is the left stick, "Arrows" is left and right, anything else is a key.
 static func button(canvas: CanvasItem, left: Vector2, what: String, radius := 28.0) -> void:
 	match what:
 		"A":
 			_round_button(canvas, left + Vector2(radius, 0), radius, Palette.GREEN, what)
 		"B":
 			_round_button(canvas, left + Vector2(radius, 0), radius, Palette.RED, what)
+		"Y":
+			_round_button(canvas, left + Vector2(radius, 0), radius, Palette.GOLD, what)
 		"Menu":
 			_round_button(canvas, left + Vector2(radius, 0), radius, Palette.INK_PALE, "")
 			for i in [-1, 0, 1]:
@@ -50,7 +52,7 @@ static func button(canvas: CanvasItem, left: Vector2, what: String, radius := 28
 
 
 static func button_width(what: String, radius := 28.0) -> float:
-	if what in ["A", "B", "Menu", "Cross", "Circle", "Square", "Triangle", "Stick"]:
+	if what in ["A", "B", "Y", "Menu", "Cross", "Circle", "Square", "Triangle", "Stick"]:
 		return radius * 2
 	if what == "Arrows":
 		return radius * 2.6

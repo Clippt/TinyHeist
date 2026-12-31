@@ -32,7 +32,8 @@ func _run() -> void:
 		_test_lobby_opens_heist, _test_controllers, _test_keyboard, _test_walking_and_noise, _test_furniture, _test_hiding,
 		_test_coin, _test_watch_needs_two, _test_phone, _test_drop_is_loud, _test_vase, _test_loose_boards, _test_giant_wakes_and_sleeps, _test_search, _test_peek,
 		_test_climbing, _test_table_loot, _test_jump_off, _test_caught_on_table,
-		_test_hunt_and_escape, _test_caught_and_freed, _test_distract, _test_all_caught, _test_leaving,
+		_test_hunt_and_escape, _test_sees_who_is_in_front, _test_caught_and_freed, _test_too_late, _test_distract, _test_all_caught,
+		_test_push, _test_hold, _test_leaving, _test_kitchen,
 		_test_solo, _test_solo_shakes_free, _test_time_up_and_result, _test_all_stolen, _test_pause, _test_controller_lost,
 	]:
 		await test.call()
@@ -121,21 +122,21 @@ func _test_furniture() -> void:
 			at = room.push_out(at, _thief.RADIUS)
 		for box in room.boxes:
 			fine = fine and at.distance_to(at.clamp(box.position, box.end)) > _thief.RADIUS - 0.05
-		fine = fine and at.y >= HeistFloor.FRONT and (at.y <= HeistFloor.WALL or absf(at.x - HeistFloor.HOLE.x) < HeistFloor.HOLE_WIDTH)
+		fine = fine and at.y >= HeistFloor.FRONT and (at.y <= HeistFloor.WALL or absf(at.x - HeistFloor.map.hole.x) < HeistFloor.HOLE_WIDTH)
 	_check(fine, "nobody can stand in furniture or leave the room")
 	var thief = _put(0, Vector2(4, -1.5))
 	thief.stick = Vector2(1, -0.1).normalized()
 	_play(1.6)
 	_check(thief.at.x < 10.8 and _heist.noise > HeistRules.NOISE_BUMP * 0.5, "running into the blocks stops you and makes noise")
 	for goal: Vector2 in [Vector2(-13, 10), Vector2(-14, -4), Vector2(1, 11), Vector2(11, -5), Vector2(14.5, 8)]:
-		var path = room.path(HeistFloor.CHAIR_FRONT, goal)
+		var path = room.path(HeistFloor.map.chair_front, goal)
 		_check(not path.is_empty() and path[-1].distance_to(goal) < 2.6, "the giant can get to %s" % goal)
 
 
 func _test_hiding() -> void:
 	await _start([0, 1])
 	var room = _heist.room
-	var chair := HeistFloor.CHAIR_FRONT + Vector2(0, 1.2)
+	var chair := HeistFloor.map.chair_front + Vector2(0, 1.2)
 	_check(room.can_see(chair, Vector2(0, -2)), "the giant sees the middle of the rug")
 	_check(not room.can_see(chair, Vector2(-4, 7)), "it doesn't see under the table")
 	_check(not room.can_see(chair, Vector2(-12.3, -3.3)), "it doesn't see behind the ball")
@@ -159,7 +160,7 @@ func _test_coin() -> void:
 	_check(thief.loot == null and not coin.stolen, "letting go drops it")
 	thief.grabbing = true
 	_play(0.1)
-	_put(0, HeistFloor.HOLE - Vector2(0, 2.5))
+	_put(0, HeistFloor.map.hole - Vector2(0, 2.5))
 	thief.stick = Vector2(0, 1)
 	_play(1.0)
 	_check(coin.stolen and _heist.score == 10 and _heist.stolen.coin == 1, "at the mouse hole it counts")
@@ -184,7 +185,7 @@ func _test_watch_needs_two() -> void:
 	b.stick = Vector2(0, 1)
 	_play(1.0)
 	_check(watch.at.distance_to(here) < 0.8, "pulling apart gets nowhere")
-	watch.at = HeistFloor.HOLE - Vector2(0, 5)
+	watch.at = HeistFloor.map.hole - Vector2(0, 5)
 	a.stick = Vector2(0, 1)
 	_play(1.8)
 	_check(watch.stolen and _heist.score == 200, "a watch is worth 200")
@@ -240,7 +241,7 @@ func _test_vase() -> void:
 
 func _test_loose_boards() -> void:
 	await _start([0, 1])
-	var thief = _put(0, HeistFloor.BOARDS[1] - Vector2(0, 2))
+	var thief = _put(0, HeistFloor.map.boards[1] - Vector2(0, 2))
 	thief.stick = Vector2(0, HeistRules.SNEAK_STICK)
 	_play(1.0)
 	var loud: float = _heist.noise
@@ -249,15 +250,15 @@ func _test_loose_boards() -> void:
 	_play(0.3)
 	_check(_heist.noise <= loud, "but only once for each step on it")
 	var free := true
-	for at in _heist.COINS + _heist.WATCHES + _heist.STARTS:
+	for at in _heist.map.coins + _heist.map.pairs + _heist.map.starts:
 		free = free and HeistFloor.board_at(at) == -1 and _heist.room.push_out(at, 0.3).distance_to(at) < 0.01
 	_check(free, "nothing starts on a board or inside furniture")
 
 
 func _test_giant_wakes_and_sleeps() -> void:
 	await _start([0, 1])
-	_put(0, HeistFloor.HOLE + Vector2(0, 0.5))
-	_put(1, HeistFloor.HOLE + Vector2(0, 1.5))
+	_put(0, HeistFloor.map.hole + Vector2(0, 0.5))
+	_put(1, HeistFloor.map.hole + Vector2(0, 1.5))
 	_heist.make_noise(5.0, Vector2.ZERO)
 	_check(_heist.giant.state == _giant.State.WAKING, "a full noise bar wakes the giant")
 	_play(HeistRules.WAKE_TIME + 1.0)
@@ -266,25 +267,25 @@ func _test_giant_wakes_and_sleeps() -> void:
 	_check(_heist.giant.state == _giant.State.SEARCHING, "then it gets up to search")
 	_check(_heist.giant.stops[0][0] == Vector2.ZERO, "first where the noise came from")
 	_check(_wait_for(func() -> bool: return not _heist.giant.is_awake(), 40.0), "it finds nobody in the mouse hole and falls asleep")
-	_check(_heist.giant.at.is_equal_approx(HeistFloor.CHAIR), "back in its chair")
+	_check(_heist.giant.at.is_equal_approx(HeistFloor.map.chair), "back in its chair")
 	_check(_heist.noise == 0.0, "the noise bar starts again from empty")
 
 
 func _test_search() -> void:
 	await _start([0, 1])
-	var thief = _put(0, HeistFloor.HOLE + Vector2(0, 0.5))
-	_put(1, HeistFloor.HOLE + Vector2(0, 1.5))
+	var thief = _put(0, HeistFloor.map.hole + Vector2(0, 0.5))
+	_put(1, HeistFloor.map.hole + Vector2(0, 1.5))
 	var giant = _heist.giant
 	# It really gets to every place it wants to see.
 	var reached := true
-	for stop: Array in giant.STOPS + [giant.PEEK]:
+	for stop: Array in HeistFloor.map.stops + [HeistFloor.map.peek]:
 		giant._start_search()
 		giant.stops.assign([stop])
 		reached = reached and _wait_for(func() -> bool: return giant._stop_time >= 0.0, 16.0) and giant.at.distance_to(stop[0]) < 1.0
 		giant._stop_searching()
 	_check(reached, "the giant can walk to every place it searches")
 	giant._start_search()
-	giant.stops.assign([giant.STOPS[0]])
+	giant.stops.assign([HeistFloor.map.stops[0]])
 	_heist.make_noise(0.1, Vector2(6, -4))
 	_check(giant.stops[0][0] == Vector2(6, -4), "a noise during the search draws it there")
 	_check(_wait_for(func() -> bool: return giant._stop_time >= 0.0, 12.0) and giant.at.distance_to(Vector2(6, -4)) < 4.0, "and it goes to look")
@@ -300,7 +301,7 @@ func _test_search() -> void:
 func _test_peek() -> void:
 	await _start([0, 1])
 	var thief = _put(0, Vector2(-4, 7))
-	_put(1, HeistFloor.HOLE + Vector2(0, 1.0))
+	_put(1, HeistFloor.map.hole + Vector2(0, 1.0))
 	var giant = _heist.giant
 	giant._start_search()
 	giant.at = Vector2(1.2, 3.6)
@@ -308,7 +309,7 @@ func _test_peek() -> void:
 	_play(3.5)
 	_check(not thief.hunted, "under the table you are safe while it walks by")
 	giant._start_search()
-	giant.stops.assign([giant.PEEK])
+	giant.stops.assign([HeistFloor.map.peek])
 	_check(_wait_for(func() -> bool: return giant.is_peeking(), 12.0) and not thief.hunted, "it stops beside the table")
 	_play(HeistRules.PEEK_DOWN * 0.8)
 	_check(not giant.is_looking() and not thief.hunted, "bending down gives you a moment to run")
@@ -318,7 +319,7 @@ func _test_peek() -> void:
 
 func _test_climbing() -> void:
 	await _start([0, 1])
-	var foot := HeistFloor.ROPES[0] - Vector2(0, 0.5)
+	var foot := HeistFloor.map.ropes[0] - Vector2(0, 0.5)
 	var thief = _put(0, foot)
 	_check(_heist.rope_for(thief) == 0, "beside a rope you can climb")
 	_press(thief)
@@ -338,8 +339,8 @@ func _test_climbing() -> void:
 	thief.stick = Vector2.ZERO
 	var inside := true
 	for i in 2000:
-		var at := HeistFloor.push_on_table(HeistFloor.push_on_table(HeistFloor.TABLE.get_center() + Vector2(randf_range(-5, 5), randf_range(-4, 4)), 0.42), 0.42)
-		inside = inside and HeistFloor.TABLE.has_point(at) and not HeistFloor.TABLE_BOOKS.has_point(at)
+		var at := HeistFloor.push_on_table(HeistFloor.push_on_table(HeistFloor.map.table.get_center() + Vector2(randf_range(-5, 5), randf_range(-4, 4)), 0.42), 0.42)
+		inside = inside and HeistFloor.map.table.has_point(at) and not HeistFloor.map.table_box.has_point(at)
 	_check(inside, "nobody stands off the table or in the books")
 	_put(0, HeistFloor.rope_end(0))
 	thief.stick = Vector2(0, -HeistRules.SNEAK_STICK)
@@ -351,7 +352,7 @@ func _test_table_loot() -> void:
 	await _start([0, 1])
 	var ring = _loot("ring")
 	_check(ring.up, "the ring lies on the table")
-	var thief = _put(0, Vector2(ring.at.x, HeistFloor.TABLE.position.y + 1.2))
+	var thief = _put(0, Vector2(ring.at.x, HeistFloor.map.table.position.y + 1.2))
 	thief.grabbing = true
 	_play(0.2)
 	_check(thief.loot == null, "from under the table you can't reach it")
@@ -366,7 +367,7 @@ func _test_table_loot() -> void:
 	thief.stick = Vector2(0, -1)
 	_play(1.9)
 	_check(thief.loot == ring and thief.height == 0.0 and not ring.up, "and climb down with it")
-	_put(0, HeistFloor.HOLE - Vector2(0, 2.5))
+	_put(0, HeistFloor.map.hole - Vector2(0, 2.5))
 	thief.stick = Vector2(0, 1)
 	_play(1.0)
 	_check(ring.stolen and _heist.score == HeistRules.LOOT.ring.value, "at the mouse hole it counts")
@@ -388,7 +389,7 @@ func _test_jump_off() -> void:
 		_play(0.15)
 		_check(thief.up, "touching the edge doesn't drop you")
 		_play(1.2)
-		_check(not thief.up and thief.height == 0.0 and not HeistFloor.TABLE.has_point(thief.at), "pushing over it jumps off")
+		_check(not thief.up and thief.height == 0.0 and not HeistFloor.map.table.has_point(thief.at), "pushing over it jumps off")
 		_check(room.push_out(thief.at, _thief.RADIUS).distance_to(thief.at) < 0.05, "to a free place")
 		_check(_heist.noise > 0.05, "with a thump")
 		_heist.noise = 0.0
@@ -400,24 +401,16 @@ func _test_caught_on_table() -> void:
 	var friend = _put(1, Vector2(-3.0, 6.5))
 	_heist.giant._start_search()
 	_heist.giant.stops.assign([[Vector2(0.6, -3.6), Vector2(-3, 6)]])
-	_check(_wait_for(func() -> bool: return thief.state == _thief.State.TRAPPED, 20.0), "on the table it sees and catches you")
-	_check(friend.state == _thief.State.FREE and thief.up, "but not the friend below")
-	_check(_heist.giant.hand_up, "with its hand on the table top")
-	_check(_wait_for(func() -> bool: return not _heist.giant.is_awake() or friend.hunted, 40.0), "then it goes on")
-	_heist.giant._fall_asleep()
-	friend.grabbing = true
-	_play(HeistRules.FREE_TIME + 0.2)
-	_check(thief.state == _thief.State.TRAPPED, "a friend can't free you from the floor")
-	_on_table(1, Vector2(-4.4, 5.9)).grabbing = true
-	_play(HeistRules.FREE_TIME + 0.2)
-	_check(thief.state == _thief.State.FREE and thief.up, "but can after climbing up")
-	# Caught on a rope: the glass stands on the floor.
-	thief = _put(1, HeistFloor.ROPES[0])
+	_check(_wait_for(func() -> bool: return thief.state == _thief.State.CARRIED, 20.0), "on the table it sees and catches you")
+	_check(friend.state == _thief.State.FREE and _heist.giant.hand_up, "but not the friend below")
+	_check(_wait_for(func() -> bool: return thief.state == _thief.State.CAGED, 15.0) and not thief.up, "from there it takes you to the cage too")
+	# Caught on a rope.
+	thief = _put(1, HeistFloor.map.ropes[0])
 	thief.up = false
 	thief.start_climbing(0, 1.0)
 	thief.height = 1.4
 	_heist._catch(thief)
-	_check(thief.height == 0.0 and thief.rope == -1, "caught on a rope, you end up on the floor")
+	_check(thief.rope == -1, "caught on a rope, you let go of it")
 
 
 func _test_hunt_and_escape() -> void:
@@ -435,27 +428,88 @@ func _test_hunt_and_escape() -> void:
 	_check(waited < 9.0, "out of sight, it gives up (%.1f s)" % waited)
 	_check(not thief.hunted, "nobody is hunted any more")
 	_play(14.0)
-	_check(not _heist.giant.is_awake() and _heist.giant.at.is_equal_approx(HeistFloor.CHAIR), "it goes back to its chair and sleeps")
+	_check(not _heist.giant.is_awake() and _heist.giant.at.is_equal_approx(HeistFloor.map.chair), "it goes back to its chair and sleeps")
+
+
+func _test_sees_who_is_in_front() -> void:
+	# Right in front of the chair, a bit to each side, and further away: all are chased as soon as its eyes open.
+	for at: Vector2 in [Vector2(8, 1), Vector2(4.5, 0), Vector2(11.4, 0.4), Vector2(6, -5)]:
+		await _start([0, 1])
+		_put(0, HeistFloor.map.hole + Vector2(0, 1))
+		var thief = _put(1, at)
+		_heist.make_noise(5.0, Vector2(-9, 0))
+		_play(HeistRules.WAKE_TIME + 0.05)
+		_check(_heist.giant.target == thief and thief.hunted, "waking up, it chases whoever stands at %s" % at)
+	await _start([0, 1])
+	_put(0, HeistFloor.map.hole + Vector2(0, 1))
+	_put(1, Vector2(-4, 7))
+	var giant = _heist.giant
+	_heist.make_noise(5.0, Vector2.ZERO)
+	_play(HeistRules.WAKE_TIME + 0.1)
+	_check(not giant.is_hunting(), "but not someone under the table")
+	# On the way: near it or in front of it is enough, whatever it is doing.
+	giant._go(_giant.State.GOING_BACK)
+	giant.at = Vector2(-2, -1)
+	giant.facing = 0.0
+	giant.look = 0.0
+	var thief = _put(1, Vector2(4, -1))
+	_play(0.4)
+	_check(giant.target == thief and giant.is_hunting(), "going back to its chair it still sees who is in front")
+	giant._forget_target()
+	giant._start_search()
+	giant.at = Vector2(-2, -1)
+	giant.facing = 0.0
+	giant.look = 0.0
+	giant.stops.assign([[Vector2(6, -1), Vector2(9, -1)]])
+	_put(1, Vector2(-1.6, -4.4))
+	_play(0.2)
+	_check(giant.target == thief, "and it notices someone right beside it")
+	giant._forget_target()
+	giant._start_search()
+	giant.at = Vector2(-2, -1)
+	giant.facing = 0.0
+	giant.look = 0.0
+	giant.stops.assign([[Vector2(6, -1), Vector2(9, -1)]])
+	_put(1, Vector2(-9, -1))
+	_play(0.5)
+	_check(giant.target == null, "but not someone far behind its back")
 
 
 func _test_caught_and_freed() -> void:
 	await _start([0, 1])
 	var thief = _put(0, Vector2(2, -3))
 	var friend = _put(1, Vector2(-4, 7))
+	var giant = _heist.giant
+	var cage = _heist.cage
 	_heist.make_noise(5.0, Vector2.ZERO)
-	_check(_wait_for(func() -> bool: return thief.state == _thief.State.TRAPPED, 20.0), "standing still gets you caught")
-	_check(thief.glass.visible, "under a glass")
-	var at = thief.at
+	_check(_wait_for(func() -> bool: return thief.state == _thief.State.CARRIED, 20.0), "standing still gets you caught")
+	_check(giant.captive == thief and not thief.hunted, "the giant takes you in its hand")
+	_play(HeistRules.LIFT_TIME)
+	_check(thief.height > 2.5 and thief.at.distance_to(giant.at) < 4.5, "and lifts you up")
 	thief.stick = Vector2.RIGHT
+	_check(_wait_for(func() -> bool: return thief.state == _thief.State.CAGED, 15.0), "it carries you to the cage")
+	_play(1.0)
+	_check(giant.captive == null and thief.at.distance_to(cage.at) < 1.2 and thief.height < 0.5, "and drops you in")
+	var at = thief.at
 	_play(0.5)
-	_check(thief.at == at, "the glass holds you")
-	_check(_wait_for(func() -> bool: return not _heist.giant.is_awake(), 25.0), "the giant goes back to sleep")
-	_put(1, thief.at + Vector2(1.6, 0))
+	_check(thief.at == at, "the cage holds you")
+	_check(is_equal_approx(thief.cage_left, cage.time_left()) and thief.cage_left < HeistRules.CAGE_TIME and thief.cage_left > HeistRules.CAGE_TIME - 4.0, "the time to free you runs")
+	_check(_wait_for(func() -> bool: return not giant.is_awake(), 25.0), "the giant goes back to sleep")
+	_check(thief.cage_left > HeistRules.CAGE_TIME * 0.4, "with time left for a friend (%.0f s)" % thief.cage_left)
+	_put(1, cage.at + Vector2(-2.4, 0))
+	_check(_heist.can_open_cage(friend), "a friend beside the cage can help")
 	friend.grabbing = true
+	var left: float = thief.cage_left
 	_play(HeistRules.FREE_TIME * 0.5)
-	_check(thief.state == _thief.State.TRAPPED and thief.freedom > 0.3, "freeing takes a moment")
+	_check(thief.state == _thief.State.CAGED and cage.freedom > 0.3, "opening the lock takes a moment")
+	_check(thief.cage_left == left, "and the time stops while someone works on it")
 	_play(HeistRules.FREE_TIME * 0.6)
-	_check(thief.state == _thief.State.FREE, "a friend can lift the glass")
+	_check(thief.state == _thief.State.FREE and cage.prisoners.is_empty(), "then the cage opens")
+	thief.stick = Vector2.ZERO
+	friend.grabbing = false
+	_play(1.0)
+	_check(thief.on_ground() and thief.height == 0.0 and thief.at.distance_to(cage.at) > HeistCage.SIZE, "and you hop out")
+	_check(_heist.room.push_out(thief.at, _thief.RADIUS).distance_to(thief.at) < 0.05, "to a free place")
 	# Caught while carrying: the loot stays behind.
 	await _start([0, 1])
 	thief = _heist.thieves[0]
@@ -464,6 +518,156 @@ func _test_caught_and_freed() -> void:
 	_play(0.1)
 	_heist._catch(thief)
 	_check(thief.loot == null and not coin.stolen, "you drop your loot when caught")
+
+
+func _test_too_late() -> void:
+	await _start([0, 1, 2])
+	for i in 2:
+		_heist._catch(_heist.thieves[i])
+	_heist.thieves[0].cage_left = 1.0
+	_play(1.1)
+	_check(_heist.thieves[0].state == _thief.State.OUT and not _heist.over, "after that you are locked up for good")
+	_put(2, _heist.cage.at + Vector2(-2.4, 0)).grabbing = true
+	_play(HeistRules.FREE_TIME + 0.1)
+	_check(_heist.thieves[1].state == _thief.State.FREE and _heist.thieves[0].state == _thief.State.OUT, "a friend can still free the other one")
+	_check(not _heist.can_open_cage(_heist.thieves[2]), "but not you")
+
+
+func _test_push() -> void:
+	await _start([0, 1])
+	var thief = _put(0, Vector2(-6, -2))
+	var friend = _put(1, Vector2(-5, -2))
+	_check(_heist.friend_for(thief) == friend, "a friend in reach")
+	_press(thief)
+	_play(0.1)
+	thief.grabbing = false
+	_play(0.8)
+	_check(friend.at.x > -3.6 and absf(friend.at.y + 2) < 0.1, "a tap pushes them away (%.1f steps)" % (friend.at.x + 5))
+	_check(thief.holding == null and friend.held_by == null and friend.speed < 0.1, "and that's all")
+	friend.stick = Vector2(0, 1)
+	_play(0.3)
+	_check(friend.at.y > -1.5, "they can walk again")
+	# Off the table.
+	thief = _on_table(0, Vector2(-5.0, 6.4))
+	friend = _on_table(1, Vector2(-5.9, 6.4))
+	_press(thief)
+	_play(0.1)
+	thief.grabbing = false
+	_play(1.2)
+	_check(not friend.up and friend.height == 0.0 and thief.up, "on the table a push sends them over the edge")
+	# Loot first.
+	var coin = _loot("coin")
+	_put(0, coin.at)
+	thief.up = false
+	thief.height = 0.0
+	_put(1, coin.at + Vector2(0.9, 0))
+	_press(thief)
+	_play(0.1)
+	_check(thief.loot == coin and thief.holding == null, "loot in reach goes first")
+
+
+func _test_hold() -> void:
+	await _start([0, 1])
+	var thief = _put(0, Vector2(-6, -2))
+	var friend = _put(1, Vector2(-5, -2))
+	_press(thief)
+	thief.stick = Vector2(0, -1)
+	_play(1.5)
+	_check(thief.holding == friend and friend.held_by == thief, "keeping the button down holds them")
+	_check(thief.at.y < -4.5 and friend.at.distance_to(thief.at) < 1.2, "and drags them along")
+	_check(_heist.noise == 0.0, "quietly")
+	thief.stick = Vector2.ZERO
+	thief.grabbing = false
+	_play(0.1)
+	_check(friend.held_by == null, "letting go frees them")
+	_put(0, Vector2(-6, -2))
+	_put(1, Vector2(-5, -2))
+	_press(thief)
+	var waited := 0.0
+	while waited < 5.0 and (friend.held_by or waited < 0.1):
+		friend.stick = Vector2(1 if fmod(waited, 0.4) < 0.2 else -1, 0)
+		_heist.tick(STEP)
+		waited += STEP
+	_check(waited > 0.5 and waited < 2.5, "shaking the stick breaks away (%.1f s)" % waited)
+	_check(_heist.friend_for(thief) == null, "and they can't be taken again at once")
+	friend.stick = Vector2.ZERO
+	_play(HeistRules.BREAK_WAIT)
+	_put(0, Vector2(-6, -2))
+	_put(1, Vector2(-5, -2))
+	_press(thief)
+	_play(0.5)
+	_heist._catch(friend)
+	_check(thief.holding == null and friend.state == _thief.State.CAGED, "the giant takes them out of your arms")
+
+
+## Everything has to be in reach in the kitchen too.
+func _test_kitchen() -> void:
+	HeistFloor.map = HeistMap.all()[1]
+	await _start([0, 1, 2, 3])
+	var map = HeistFloor.map
+	var room = _heist.room
+	_check(_heist.map.title == "Kitchen" and _heist.stolen.has("cheese"), "the kitchen opens")
+	var giant = _heist.giant
+	for i in 4:
+		_put(i, map.hole + Vector2(0, 1))
+	var free := true
+	for at: Vector2 in map.coins + map.pairs + map.starts + [map.team]:
+		free = free and HeistFloor.board_at(at) == -1 and room.push_out(at, 0.3).distance_to(at) < 0.01
+		free = free and absf(at.x) < HeistFloor.half_width(at.y) - 0.5
+	_check(free, "nothing starts on a loose tile, inside furniture or off the screen")
+	_check(HeistFloor.push_on_table(map.ring, 0.3).distance_to(map.ring) < 0.01, "the ring lies free on the table")
+	var reached := true
+	for stop: Array in map.stops + [map.peek]:
+		giant.at = map.chair_front
+		giant._start_search()
+		giant.stops.assign([stop])
+		reached = reached and _wait_for(func() -> bool: return giant._stop_time >= 0.0, 16.0) and giant.at.distance_to(stop[0]) < 1.0
+		giant._stop_searching()
+	_check(reached, "the giant can walk to every place it searches")
+	var thief = _put(0, Vector2(-6, -1))
+	giant._fall_asleep()
+	_heist.noise = 0.0
+	_heist.make_noise(9.0, Vector2.ZERO)
+	_check(_wait_for(func() -> bool: return thief.state == _thief.State.CARRIED, 20.0), "it catches you")
+	_check(_wait_for(func() -> bool: return thief.state == _thief.State.CAGED, 20.0), "and brings you to the cage")
+	giant._fall_asleep()
+	_put(1, _heist.cage.at + Vector2(2.4, 0)).grabbing = true
+	_play(HeistRules.FREE_TIME + 1.0)
+	_check(thief.state == _thief.State.FREE and room.push_out(thief.at, _thief.RADIUS).distance_to(thief.at) < 0.05, "a friend can open it")
+	_heist.thieves[1].grabbing = false
+	giant._forget_target()
+	giant._fall_asleep()
+	var cheese = _loot("cheese")
+	for i in 4:
+		_put(i, cheese.at + _loot_script.PLACES.cheese[i]).grabbing = true
+	for goal: Vector2 in [Vector2(-9, -0.4), Vector2(-5, 1), Vector2(-1, 1), Vector2(12.6, 1.5), Vector2(13.2, 7), Vector2(12.5, 13)]:
+		for i in 900:
+			if cheese.stolen or cheese.at.distance_to(goal) < 0.5:
+				break
+			for one in _heist.thieves:
+				one.stick = (goal - cheese.at).normalized()
+				one.safe_time = 1.0
+			_heist.tick(STEP)
+	_check(cheese.stolen and _heist.stolen.cheese == 1, "the cheese fits through the room to the mouse hole")
+	for i in 2:
+		thief = _put(0, map.ropes[i])
+		thief.up = false
+		thief.height = 0.0
+		thief.grabbing = false
+		_play(0.05)
+		_press(thief)
+		thief.stick = Vector2(0, 0.6)
+		_play(1.6)
+		_check(thief.up, "rope %d goes up to the table" % i)
+		thief.stick = Vector2.ZERO
+		thief.grabbing = false
+	thief = _put(0, Vector2(room.vase.x, room.vase.y - 3.5))
+	thief.up = false
+	thief.height = 0.0
+	thief.stick = Vector2(0, 1)
+	_play(1.0)
+	_check(not room.has_vase, "the cookie jar breaks")
+	HeistFloor.map = HeistMap.all()[0]
 
 
 func _test_distract() -> void:
@@ -492,13 +696,13 @@ func _test_all_caught() -> void:
 
 func _test_leaving() -> void:
 	await _start([0, 1])
-	var a = _put(0, HeistFloor.HOLE + Vector2(0, 0.5))
-	_put(1, HeistFloor.HOLE - Vector2(0, 3))
+	var a = _put(0, HeistFloor.map.hole + Vector2(0, 0.5))
+	_put(1, HeistFloor.map.hole - Vector2(0, 3))
 	_press(a)
 	_play(1.5)
 	_check(not _heist.over, "nobody leaves while someone is still in the room")
 	a.grabbing = false
-	_put(1, HeistFloor.HOLE + Vector2(0, 1.5))
+	_put(1, HeistFloor.map.hole + Vector2(0, 1.5))
 	_play(2.0)
 	_check(_heist.can_leave() and not _heist.over, "hiding in the hole doesn't end the round")
 	_press(a)
@@ -525,13 +729,17 @@ func _test_solo_shakes_free() -> void:
 	_heist._catch(thief)
 	_check(not _heist.over, "alone, being caught is not the end")
 	_play(3.0)
-	_check(thief.state == _thief.State.TRAPPED, "waiting doesn't help")
+	_check(thief.state == _thief.State.CAGED, "waiting doesn't help")
 	var waited := 0.0
-	while thief.state == _thief.State.TRAPPED and waited < 10.0:
+	while thief.state == _thief.State.CAGED and waited < 10.0:
 		thief.stick = Vector2(1 if fmod(waited, 0.4) < 0.2 else -1, 0)
 		_heist.tick(STEP)
 		waited += STEP
-	_check(waited > 1.5 and waited < 4.5, "shaking left and right does (%.1f s)" % waited)
+	_check(waited > 1.5 and waited < 5.5, "shaking left and right does (%.1f s)" % waited)
+	_heist._catch(thief)
+	thief.stick = Vector2.ZERO
+	_play(HeistRules.CAGE_TIME + 0.2)
+	_check(_heist.over, "alone, too late means the end")
 
 
 func _test_time_up_and_result() -> void:
@@ -544,10 +752,16 @@ func _test_time_up_and_result() -> void:
 	var result = _heist.get_node("%Result")
 	_check(result.visible and _heist.get_node("%Outcome").text == "Time ran out", "the result shows")
 	_check(_heist.get_node("%Again").has_focus(), "with Play again selected")
+	_check(_heist.get_node("%NextRoom").text == "Next: kitchen", "and the next room below it")
 	await _pad(0, JOY_BUTTON_A)
 	await create_timer(1.2).timeout
 	_check(_is_heist() and current_scene != _heist and current_scene.score == 0, "Play again starts a new round")
 	_check(current_scene.thieves.size() == 2, "with the same players")
+	current_scene.get_node("%Result")._go_to_next_room.call_deferred()
+	current_scene.get_node("%Result")._heist = current_scene
+	await create_timer(1.2).timeout
+	_check(_is_heist() and current_scene.map.title == "Kitchen", "Next opens the kitchen")
+	HeistFloor.map = HeistMap.all()[0]
 
 
 func _test_all_stolen() -> void:

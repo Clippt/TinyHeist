@@ -20,7 +20,9 @@ const LOOT := {
 	"coin": {needs = 1, value = 10, speed = 0.0, radius = 0.35},
 	"ring": {needs = 1, value = 150, speed = 0.0, radius = 0.4},
 	"watch": {needs = 2, value = 200, speed = 2.8, radius = 0.95},
+	"spoon": {needs = 2, value = 200, speed = 2.8, radius = 0.95},
 	"phone": {needs = 4, value = 500, speed = 2.4, radius = 1.45},
+	"cheese": {needs = 4, value = 500, speed = 2.4, radius = 1.45},
 }
 ## Coins in the room: some for everyone, and more for each player. A bigger team also finds a third watch.
 const COINS := 8
@@ -61,9 +63,15 @@ const WAKE_TIME := 1.6
 const LOOK_TIME := 2.8
 const SEARCH_TIME := 17.0
 const SEARCH_SPEED := 3.7
-const SEARCH_WIDTH := deg_to_rad(33)
+const SEARCH_WIDTH := deg_to_rad(42)
 ## How far it sees while it searches.
-const SEARCH_SIGHT := 13.0
+const SEARCH_SIGHT := 14.0
+## Whoever is right in front of it when it opens its eyes is chased at once.
+const WAKE_WIDTH := deg_to_rad(52)
+const WAKE_SIGHT := 12.0
+## This close it notices everyone in front and beside it, wherever it looks.
+const NEAR_WIDTH := deg_to_rad(120)
+const NEAR_SIGHT := 4.5
 ## Places it goes to, and how long it looks around at each.
 const SEARCH_STOPS := 3
 const STOP_TIME := 1.7
@@ -71,10 +79,12 @@ const STOP_TIME := 1.7
 const PEEK_TIME := 2.6
 const PEEK_DOWN := 0.9
 const LOOK_ANGLE := deg_to_rad(74)
-const LOOK_WIDTH := deg_to_rad(23)
+const LOOK_WIDTH := deg_to_rad(32)
+const LOOK_SIGHT := 34.0
 const HUNT_WIDTH := deg_to_rad(62)
 ## Seconds in sight before it is sure.
-const NOTICE_TIME := 0.4
+const NOTICE_TIME := 0.18
+const NOTICE_NEAR_TIME := 0.1
 const RISE_TIME := 1.1
 const HUNT_TIME := 20.0
 const HUNT_SPEED := 4.5
@@ -91,14 +101,41 @@ const CALM_SPEED := 3.4
 ## A runner this close can draw the giant away from someone else.
 const DISTRACT_DISTANCE := 7.0
 
-# --- Being caught
-const FREE_TIME := 1.6
-## Alone, nobody can help: pushing the stick left and right shakes the glass off.
-const WIGGLE_STEP := 0.085
-const WIGGLE_FADE := 0.05
+# --- Being caught: the giant lifts you up, carries you to the cage and drops you in
+const LIFT_TIME := 0.8
+const CARRY_SPEED := 4.4
+const PUT_TIME := 1.4
+## The moment in it when the hand lets go.
+const PUT_DROP := 0.53
+## Your friends have this long to open the cage. After that you are locked up until the end of the round.
+const CAGE_TIME := 40.0
+const CAGE_REACH := 1.1
+## How long the lock takes one friend. Two are twice as fast.
+const FREE_TIME := 2.0
+## How fast the lock springs back when they let go.
+const FREE_FADE := 0.15
+## Alone, nobody can help: pushing the stick left and right shakes the lock open.
+const WIGGLE_STEP := 0.08
 ## Just freed, the giant can't catch you for a moment.
 const SAFE_TIME := 1.5
 const LEAVE_TIME := 0.9
+
+# --- Pushing and holding another thief
+const HOLD_REACH := 1.4
+## Letting go of the button this fast is a push. Longer is holding on.
+const TAP_TIME := 0.22
+const PUSH_SPEED := 10.5
+const PUSH_SLOWS := 21.0
+const PUSH_TIME := 0.42
+const NOISE_PUSH := 0.03
+## Walking with someone in your arms.
+const HOLD_SPEED := 2.8
+const HOLD_DISTANCE := 0.95
+## Every shake of the stick gets you this much closer to breaking away.
+const BREAK_STEP := 0.2
+const BREAK_FADE := 0.25
+## After that they can't take you again for a moment.
+const BREAK_WAIT := 1.5
 
 
 ## More players make more noise together, so each one counts for less.

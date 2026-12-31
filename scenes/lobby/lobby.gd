@@ -38,6 +38,7 @@ func _ready() -> void:
 	InputDevice.changed.connect(_refresh)
 	for card: PlayerCard in _cards:
 		card.arrow_clicked.connect(_change_thief_at.bind(card.place))
+	%RoomChoice.clicked.connect(_change_room)
 	Players.clear()
 
 
@@ -69,6 +70,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		match event.button_index:
 			JOY_BUTTON_A:
 				_press(event.device)
+			JOY_BUTTON_Y:
+				_change_room()
 			JOY_BUTTON_B:
 				_back(event.device)
 			JOY_BUTTON_START:
@@ -91,6 +94,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_change_thief(_arrow_keys_player(), -1)
 			KEY_RIGHT:
 				_change_thief(_arrow_keys_player(), 1)
+			KEY_TAB:
+				_change_room()
 			KEY_ESCAPE:
 				_back(_last_keyboard_player())
 
@@ -133,6 +138,15 @@ func _change_thief_at(step: int, place: int) -> void:
 	if counting or Players.is_ready_at(place):
 		return
 	Players.change_thief(place, step)
+	%MoveSound.play()
+
+
+## The room belongs to everyone, so anyone can change it.
+func _change_room() -> void:
+	if counting or SceneChanger.busy:
+		return
+	HeistFloor.map = HeistFloor.map.next()
+	%RoomChoice.queue_redraw()
 	%MoveSound.play()
 
 
@@ -203,6 +217,8 @@ func _refresh() -> void:
 	var pad := InputDevice.shows_controller()
 	var select := InputDevice.button_name("A") if pad else "Space"
 	var back := InputDevice.button_name("B") if pad else "Esc"
+	%RoomChoice.button = InputDevice.button_name("Y") if pad else "Tab"
+	%RoomChoice.can_change = not counting
 	if counting:
 		_hints.hints = [[back, "Wait, not yet!"]]
 	elif Players.can_start():

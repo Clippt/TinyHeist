@@ -2,7 +2,8 @@ class_name HeistThief
 extends Node3D
 ## One player's thief: walks, runs, carries, gets caught and gets away.
 
-enum State { FREE, TRAPPED }
+## In the giant's fist, in the cage while friends can still help, and locked up for the rest of the round.
+enum State { FREE, CARRIED, CAGED, OUT }
 
 const RADIUS := 0.42
 ## How far one round of each walk takes a thief, so the feet stay with the floor.
@@ -30,9 +31,20 @@ var grabbing := false
 var grab_is_new := false
 var loot: HeistLoot
 var hunted := false
-## How far a friend, or shaking, has come with taking the glass off. From 0 to 1.
+## How far it has shaken off whoever holds it. From 0 to 1.
 var freedom := 0.0
-var freeing: HeistThief
+## True while it works on the lock of the cage.
+var freeing := false
+## Seconds left in the cage before it is locked up for good.
+var cage_left := 0.0
+## The friend in its arms, and since when.
+var holding: HeistThief
+var hold_time := 0.0
+var held_by: HeistThief
+## Nobody can take it again for this long.
+var hold_wait := 0.0
+## How often this player pushed or held someone, so they know how.
+var holds := 0
 var safe_time := 0.0
 var bumped := false
 ## The loose board it stands on, or -1.
@@ -49,6 +61,14 @@ var landed := false
 
 var _climb_way := 1.0
 var _edge_time := 0.0
+## Time left of flying off after a push.
+var _shoved := 0.0
+var _pushing := 0.0
+var _fall := 0.0
+var _cage_spot := Vector2.ZERO
+var _jump_start := 0.0
+var _jump_arc := 0.0
+var _jump_long := 0.0
 var _jump_from := Vector2.ZERO
 var _jump_to := Vector2.ZERO
 var _jump_time := 0.0
@@ -60,18 +80,12 @@ var _wiggle_side := 0
 var _mood := ""
 
 @onready var figure := HeistFigure.new()
-@onready var glass := MeshInstance3D.new()
 
 
 func _ready() -> void:
 	figure.setup("t%d" % thief)
 	figure.dress(thief, place)
 	add_child(figure)
-	glass.mesh = preload("res://assets/heist/models/glass.res")
-	glass.material_override = HeistFigure.make_material(preload("res://shaders/heist_glass.gdshader"))
-	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	glass.hide()
-	add_child(glass)
 	figure.play("idle")
 	figure.phase = place * 0.3
 	show_pose(0.0)
@@ -91,6 +105,8 @@ func wanted_speed() -> float:
 	var push := stick.length()
 	if push <= HeistRules.DEAD_ZONE:
 		return 0.0
+	if holding:
+		return HeistRules.HOLD_SPEED * minf(1.0, push / HeistRules.SNEAK_STICK)
 	if push <= HeistRules.SNEAK_STICK + 0.001:
 		return HeistRules.SNEAK_SPEED * push / HeistRules.SNEAK_STICK
 	var most := HeistRules.COIN_RUN_SPEED if loot else HeistRules.RUN_SPEED
@@ -105,6 +121,8 @@ func loudness() -> float:
 ## Walks by itself. A thief who holds big loot is moved by the loot.
 func walk(delta: float, room: HeistFloor) -> void:
 	safe_time = maxf(0.0, safe_time - delta)
+	hold_wait = maxf(0.0, hold_wait - delta)
+	_pushing = maxf(0.0, _pushing - delta)
 	bumped = false
 	landed = false
 	if rope != -1:
@@ -113,8 +131,11 @@ func walk(delta: float, room: HeistFloor) -> void:
 	if jumping:
 		_fly(delta)
 		return
-	var goal := stick.normalized() * wanted_speed()
-	velocity = velocity.move_toward(goal, 42.0 * delta)
+	if _shoved > 0.0:
+		_shoved -= delta
+		velocity = velocity.move_toward(Vector2.ZERO, HeistRules.PUSH_SLOWS * delta)
+	else:
+		velocity = velocity.move_toward(stick.normalized() * wanted_speed(), 42.0 * delta)
 	var next := at + velocity * delta
 	var open := HeistFloor.push_on_table(next, RADIUS) if up else room.push_out(next, RADIUS)
 	var blocked := next.distance_to(open)
@@ -122,7 +143,9 @@ func walk(delta: float, room: HeistFloor) -> void:
 	bumped = not up and blocked > velocity.length() * delta * 0.72 and velocity.length() > HeistRules.RUN_SPEED * 0.7
 	speed = at.distance_to(open) / delta if delta > 0 else 0.0
 	at = open
-	if velocity.length() > 0.3:
+	if holding:
+		turn_to((holding.at - at).angle(), delta)
+	elif velocity.length() > 0.3 and _shoved <= 0.0:
 		turn_to(velocity.angle(), delta, 14.0)
 	if up:
 		_mind_the_edge(delta, room)
@@ -131,23 +154,39 @@ func walk(delta: float, room: HeistFloor) -> void:
 ## Pushing over the edge climbs down where a rope is, and jumps off everywhere else.
 func _mind_the_edge(delta: float, room: HeistFloor) -> void:
 	var way := HeistFloor.table_edge(at)
-	if way == Vector2.ZERO or stick.dot(way) < 0.35:
+	if _shoved > 0.0 and way != Vector2.ZERO and velocity.dot(way) > 1.5:
+		_jump_off(way, room)
+		return
+	if way == Vector2.ZERO or stick.dot(way) < 0.35 or holding:
 		_edge_time = 0.0
 		return
 	var near := HeistFloor.rope_at(at, true)
-	if near != -1 and HeistFloor.ROPE_WAYS[near] == -way:
+	if near != -1 and HeistFloor.map.rope_ways[near] == -way:
 		if rope_is_free.call(near):
 			start_climbing(near, -1.0)
 		return
 	_edge_time += delta
 	if _edge_time >= HeistRules.JUMP_WAIT:
-		_edge_time = 0.0
-		up = false
-		jumping = true
-		speed = 0.0
-		_jump_time = 0.0
-		_jump_from = at
-		_jump_to = room.push_out(at + way * 1.5, RADIUS)
+		_jump_off(way, room)
+
+
+func _jump_off(way: Vector2, room: HeistFloor) -> void:
+	_edge_time = 0.0
+	_jump(room.push_out(at + way * 1.5, RADIUS), HeistFloor.TABLE_TOP, 1.6, HeistRules.JUMP_TIME)
+
+
+func _jump(to: Vector2, from_height: float, arc: float, long: float) -> void:
+	up = false
+	jumping = true
+	speed = 0.0
+	velocity = Vector2.ZERO
+	_shoved = 0.0
+	_jump_time = 0.0
+	_jump_from = at
+	_jump_to = to
+	_jump_start = from_height
+	_jump_arc = arc
+	_jump_long = long
 
 
 func start_climbing(new_rope: int, way: float) -> void:
@@ -163,12 +202,12 @@ func _climb(delta: float) -> void:
 		_climb_way = signf(stick.y)
 	speed = 0.0
 	velocity = Vector2.ZERO
-	var inward := HeistFloor.ROPE_WAYS[rope]
+	var inward := HeistFloor.map.rope_ways[rope]
 	turn_to(inward.angle(), delta, 16.0)
 	height = clampf(height + _climb_way * HeistRules.CLIMB_SPEED * delta, 0.0, HeistFloor.TABLE_TOP)
 	# The last bit goes over the edge.
 	var over := smoothstep(HeistFloor.TABLE_TOP - 0.75, HeistFloor.TABLE_TOP, height)
-	at = at.move_toward(HeistFloor.ROPES[rope].lerp(HeistFloor.rope_end(rope), over * over), 6.0 * delta)
+	at = at.move_toward(HeistFloor.map.ropes[rope].lerp(HeistFloor.rope_end(rope), over * over), 6.0 * delta)
 	if _climb_way > 0.0 and height >= HeistFloor.TABLE_TOP:
 		rope = -1
 		up = true
@@ -178,13 +217,14 @@ func _climb(delta: float) -> void:
 
 func _fly(delta: float) -> void:
 	_jump_time += delta
-	var part := minf(1.0, _jump_time / HeistRules.JUMP_TIME)
+	var part := minf(1.0, _jump_time / _jump_long)
 	at = _jump_from.lerp(_jump_to, part)
-	height = maxf(0.0, HeistFloor.TABLE_TOP * (1.0 - part * part) + 1.6 * part * (1.0 - part))
+	height = maxf(0.0, _jump_start * (1.0 - part * part) + _jump_arc * part * (1.0 - part))
 	if part >= 1.0:
 		height = 0.0
 		jumping = false
-		landed = true
+		# Hopping out of the cage is quiet.
+		landed = _jump_start > 1.0
 
 
 func on_ground() -> bool:
@@ -195,40 +235,120 @@ func turn_to(angle: float, delta: float, quickness := 14.0) -> void:
 	facing = lerp_angle(facing, angle, 1.0 - exp(-quickness * delta))
 
 
-## Pushing from side to side, or pressing the button, shakes the glass.
-func wiggle(delta: float) -> void:
-	freedom = maxf(0.0, freedom - HeistRules.WIGGLE_FADE * delta)
+## How much shaking the stick from side to side, or pressing the button, adds right now.
+func shake(step: float) -> float:
 	var side := int(signf(stick.x)) if absf(stick.x) > 0.5 else 0
-	if (side != 0 and side != _wiggle_side) or grab_is_new:
-		freedom += HeistRules.WIGGLE_STEP
+	var shook := (side != 0 and side != _wiggle_side) or grab_is_new
+	if grab_is_new:
 		grab_is_new = false
 	if side != 0:
 		_wiggle_side = side
+	return step if shook else 0.0
 
 
-func trap() -> void:
-	state = State.TRAPPED
-	if rope != -1:
-		rope = -1
-		height = 0.0
+# --- Pushing and holding
+
+## Free hands and both feet on the ground, so a friend can take hold of it.
+func can_be_held() -> bool:
+	return state == State.FREE and on_ground() and held_by == null and holding == null and hold_wait <= 0.0 \
+			and not freeing and not (loot and loot.is_big())
+
+
+func hold(friend: HeistThief) -> void:
+	holding = friend
+	hold_time = 0.0
+	holds += 1
+	friend.held_by = self
+	friend.freedom = 0.0
+
+
+func let_friend_go() -> void:
+	if holding:
+		holding.held_by = null
+		holding.freedom = 0.0
+	holding = null
+
+
+## Sends the friend flying a few steps.
+func push_friend() -> void:
+	var friend := holding
+	let_friend_go()
+	_pushing = 0.35
+	friend.be_pushed((friend.at - at).normalized() if friend.at != at else Vector2.from_angle(facing))
+
+
+func be_pushed(way: Vector2) -> void:
+	velocity = way * HeistRules.PUSH_SPEED
+	facing = (-way).angle()
+	_shoved = HeistRules.PUSH_TIME
+
+
+## In someone's arms: goes where they go.
+func be_held(delta: float, room: HeistFloor) -> void:
+	hold_wait = 0.0
+	landed = false
+	bumped = false
+	var away := at - held_by.at
+	var goal := held_by.at + (away.normalized() if away.length() > 0.01 else Vector2.from_angle(held_by.facing)) * HeistRules.HOLD_DISTANCE
+	var next := at.lerp(goal, 1.0 - exp(-18.0 * delta))
+	var open := HeistFloor.push_on_table(next, RADIUS) if up else room.push_out(next, RADIUS)
+	speed = at.distance_to(open) / delta if delta > 0 else 0.0
+	at = open
+	velocity = Vector2.ZERO
+	turn_to((held_by.at - at).angle(), delta)
+
+
+# --- Caught
+
+func be_caught() -> void:
+	let_friend_go()
+	if held_by:
+		held_by.let_friend_go()
+	state = State.CARRIED
+	rope = -1
+	jumping = false
+	up = false
 	velocity = Vector2.ZERO
 	speed = 0.0
+	_shoved = 0.0
 	freedom = 0.0
+	freeing = false
 	hunted = false
-	glass.show()
-	glass.position = Vector3(0, 7, 0)
-	glass.material_override.set_shader_parameter("shown", 1.0)
-	create_tween().tween_property(glass, "position:y", 0.03, 0.16).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 
 
-func set_free() -> void:
+## Hangs from the giant's fist by its hood.
+func hang(from: Vector3, giant_facing: float) -> void:
+	at = Vector2(from.x, -from.z)
+	height = maxf(0.0, from.y - HEIGHTS[thief] * 0.92)
+	facing = giant_facing
+
+
+func lock_up(where: Vector2) -> void:
+	state = State.CAGED
+	cage_left = HeistRules.CAGE_TIME
+	facing = -PI / 2
+	_cage_spot = where
+	_fall = 0.0
+
+
+func stay_locked_up() -> void:
+	state = State.OUT
+	cage_left = 0.0
+
+
+## The cage is open: it hops over the rim.
+func hop_out(to: Vector2) -> void:
 	state = State.FREE
 	freedom = 0.0
 	safe_time = HeistRules.SAFE_TIME
-	var tween := create_tween().set_parallel()
-	tween.tween_property(glass, "position:y", 4.0, 0.45).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-	tween.tween_property(glass.material_override, "shader_parameter/shown", 0.0, 0.45)
-	tween.chain().tween_callback(glass.hide)
+	facing = (to - at).angle()
+	_jump(to, HeistCage.FLOOR, 11.0, 0.65)
+
+
+func stay_in_cage(delta: float) -> void:
+	at = at.move_toward(_cage_spot, 3.0 * delta)
+	_fall += 26.0 * delta
+	height = maxf(HeistCage.FLOOR, height - _fall * delta)
 
 
 ## Sets a mood that wins over walking, such as "cheer". Empty goes back to normal.
@@ -242,11 +362,27 @@ func show_pose(delta: float) -> void:
 	if _mood != "":
 		figure.play(_mood)
 		figure.phase += delta * {"cheer": 1.15, "sad": 0.5}.get(_mood, 1.0)
-	elif state == State.TRAPPED:
+	elif state == State.CARRIED or (state == State.CAGED and height > HeistCage.FLOOR + 0.05):
+		figure.play("panic", 0.1)
+		figure.phase += delta * 1.7
+	elif state == State.CAGED:
 		figure.play("trapped")
 		figure.phase += delta * 1.1
-		if freedom > 0.0:
-			glass.rotation = Vector3(0, 0, sin(Time.get_ticks_msec() * 0.03) * 0.035 * (0.3 + freedom))
+	elif state == State.OUT:
+		figure.play("sad", 0.3)
+		figure.phase += delta * 0.4
+	elif _shoved > 0.0 or held_by:
+		figure.play("stumble", 0.1)
+		figure.phase += delta * (2.4 if _shoved > 0.0 else 0.6 + 0.25 * speed + 2.0 * freedom)
+	elif _pushing > 0.0:
+		if figure.clip != "push":
+			figure.play("push", 0.06)
+		figure.phase = 1.0 - _pushing / 0.35
+		figure.pose(delta, false)
+		return
+	elif holding and hold_time >= HeistRules.TAP_TIME:
+		figure.play("carry" if speed > 0.25 else "hold", 0.1)
+		figure.phase += delta * (0.5 if speed <= 0.25 else speed / CARRY_CYCLE)
 	elif rope != -1:
 		figure.play("climb", 0.12)
 		figure.phase = height / CLIMB_CYCLE
