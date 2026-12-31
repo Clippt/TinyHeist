@@ -4,6 +4,8 @@ A co-op party game for 1 to 4 players on one screen, with a controller each. Tin
 
 Made with [Godot 4.8](https://godotengine.org/download) in GDScript.
 
+**Play it in the browser: https://clippt.github.io/TinyHeist/**
+
 ## What works now
 
 - The home screen: Play, Settings and Quit. The giant breathes and sometimes stirs, and the thieves freeze when it does.
@@ -91,7 +93,7 @@ godot --headless --path . --export-release Windows build/windows/TinyHeist.exe
 
 ## Make a browser version
 
-With the web export template installed, run `web/build.sh`. It writes a page to `build/web/`, which has to be opened from a web server, not straight from the folder. `web/index.html` is the start page around the game. Quit is hidden in the browser.
+With the web export template installed, run `web/build.sh`. It writes a page to `build/web/`, which has to be opened from a web server, not straight from the folder. `web/index.html` is the start page around the game. `web/publish.sh` then puts it on the website. Quit is hidden in the browser.
 
 ## Font
 
