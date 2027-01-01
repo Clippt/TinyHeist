@@ -27,6 +27,7 @@ func _ready() -> void:
 	# A web page can't close itself, so there is nothing to quit in the browser.
 	_quit.visible = not OS.has_feature("web")
 	_settings_panel.hide()
+	Players.clear()
 	_play.grab_focus()
 	# Connected after the first focus, so the game doesn't start with a click.
 	get_viewport().gui_focus_changed.connect(_on_focus_changed)

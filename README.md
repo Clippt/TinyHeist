@@ -10,8 +10,9 @@ Made with [Godot 4.8](https://godotengine.org/download) in GDScript.
 
 - The home screen: Play, Settings and Quit. The giant breathes and sometimes stirs, and the thieves freeze when it does.
 - Settings: volume and full screen, remembered between games, and a controller guide that lights up the buttons you press.
-- The lobby: Play opens it. One to four players join, choose a thief, get ready and start together. After the countdown the heist starts.
-- Five rooms: the living room, the kitchen, the bathroom, the bedroom and the garden. The giant dresses for each room, and each room has its own loot. Sneak in, grab small and big loot, and bring them to the mouse hole within three minutes. Climb the ropes to the table top for the treasure. Noise wakes the giant, who gets up, searches the room and hunts whoever it sees. Playing alone works too.
+- The lobby: Play opens it. One to four players join, choose a thief, and get ready. Then they choose a map.
+- The map screen: five maps, from Easy to Expert, each with three goals. Every goal is worth a star, and the stars and the best score are remembered.
+- Five rooms: the garden, the living room, the bedroom, the bathroom and the kitchen. The giant dresses for each room, and each room has its own loot. Sneak in, grab small and big loot, and bring them to the mouse hole in time. Climb the ropes to the table top for the treasure. Noise wakes the giant, who gets up, searches the room and hunts whoever it sees. Playing alone works too.
 
 ## Open it
 
@@ -30,7 +31,7 @@ Made with [Godot 4.8](https://godotengine.org/download) in GDScript.
 
 Any connected controller can use the menus.
 
-In the lobby, press A to join, left or right to change your thief, Y (or Tab) to change the room, and A again when you're ready, and Menu to start once everyone is ready. B undoes the last step. Without controllers, two people can share the keyboard: one uses Space with A and D, the other Enter with the arrow keys.
+In the lobby, press A to join, left or right to change your thief, and A again when you're ready. Once everyone is ready, A or Menu opens the map screen. There, left and right choose a map, A starts the heist and B goes back. In the lobby, B undoes the last step. Without controllers, two people can share the keyboard: one uses Space with A and D, the other Enter with the arrow keys.
 
 In the browser, a controller only shows up after you click the page and press a button on it. The start page says if it is found.
 
@@ -51,16 +52,28 @@ There are seven thieves: Pip, Bolt, Mochi, Tad, Monty, Juno and Dot. Two players
 | Pause | Menu | Esc | Esc |
 
 - Small loot (coins, cookies, soap, socks, strawberries) needs one thief, middle-sized loot two (watch, spoon, toothbrush, key, carrot), and the biggest loot four (phone, cheese, rubber duck, jewellery box, watering can). With fewer players the whole team is enough, but slower.
-- Running, bumping into furniture, loose boards, puddles, dry twigs, rushing with big loot and dropping it all make noise. Each room has one thing that breaks, such as the vase or the piggy bank, and that nearly fills the bar. The giant sleeps lighter in the kitchen, where every noise counts for a fifth more, and in the bathroom, where it counts for a tenth more. In the garden noise counts for less.
+- Running, bumping into furniture, loose boards, puddles, dry twigs, rushing with big loot and dropping it all make noise. Each room has one thing that breaks, such as the vase or the piggy bank, and that nearly fills the bar. How much a noise counts depends on the map.
 - Two ropes lead to the table top, where a treasure (trophy, cupcake, perfume, ring or golden apple) and two small things lie. Walk over the edge at a rope to climb down with your loot. Anywhere else, pushing over the edge jumps off, which is quick but loud. Nothing hides you up there.
 - While the giant opens its eyes, the yellow light shows what is in front of it. It chases whoever still stands there at once. Awake, it also notices everyone close by, in front of it and beside it, also on the way back to its chair.
 - Otherwise the giant looks around from its chair, then gets up and searches. It goes to the noise first and then to other places. Furniture only hides you from one side, so keep moving. Sometimes it bends down and looks under the table. The mouse hole is always safe.
-- It hunts for up to 20 seconds. A hand shadow shows where it will grab. A friend who runs close by draws it away.
-- The giant carries whoever it catches to its birdcage and drops them in. Friends then have 40 seconds to hold the button beside the cage, which opens it for everyone inside. The time stops while someone works on the lock, and two are twice as fast. Too late, and that thief is locked up until the end of the round. Alone, shake the stick left and right to break out.
+- It hunts for about 20 seconds, longer on harder maps. A hand shadow shows where it will grab. A friend who runs close by draws it away.
+- The giant carries whoever it catches to its birdcage and drops them in. Friends then have 30 to 50 seconds, depending on the map, to hold the button beside the cage, which opens it for everyone inside. The time stops while someone works on the lock, and two are twice as fast. Too late, and that thief is locked up until the end of the round. Alone, shake the stick left and right to break out.
 - Pushing moves a friend a few steps, out of the giant's reach or into it. Someone who is held can shake the stick to break away.
 - When everyone is in the mouse hole, hold the button there to leave early.
 
-Every number is in `scripts/heist/heist_rules.gd`. Each room is in `scripts/heist/heist_map.gd`: where the furniture, the loot, the cage and the giant are.
+## Maps, difficulty and goals
+
+| Map | Difficulty | Time | Noise | Giant speed | Cage | Goals |
+|---|---|---|---|---|---|---|
+| Garden | Easy | 3:20 | -20% | -15% | 50 s | Loot worth 600, 6 strawberries, the golden apple |
+| Living room | Normal | 3:00 | | | 40 s | Loot worth 750, the phone, don't break the vase |
+| Bedroom | Tricky | 3:00 | +10% | +6% | 38 s | Loot worth 850, the ring, never wake the giant |
+| Bathroom | Hard | 2:50 | +20% | +12% | 34 s | Loot worth 950, the rubber duck, nobody gets caught |
+| Kitchen | Expert | 2:40 | +30% | +19% | 30 s | Loot worth 1000, 2 spoons, finish with 0:20 left |
+
+On harder maps the giant also notices you sooner, and searches and hunts for longer. The first goal is always the loot. Goals about being careful or quick only count when that one is reached too. Stars from different heists add up, and every map is open from the start.
+
+Every number is in `scripts/heist/heist_rules.gd`, and what each difficulty changes is in `scripts/heist/heist_difficulty.gd`. Each room is in `scripts/heist/heist_map.gd`: its difficulty and goals, and where the furniture, the loot, the cage and the giant are.
 
 The room is a finished picture on simple 3D furniture, and the thieves, the giant and the loot are 3D models in front of it. `tools/build_heist_models.gd` makes the files in `assets/heist/models/` from the drawing scripts, which are not in this repository.
 
@@ -68,6 +81,7 @@ The room is a finished picture on simple 3D furniture, and the thieves, the gian
 
 - `scenes/home/`: the home screen and its scripts
 - `scenes/lobby/`: the lobby and its player cards
+- `scenes/maps/`: the map screen
 - `scenes/heist/`: the heist, what is drawn over it, the pause menu and the result
 - `scripts/heist/`: the rules, the room, the thieves, the loot and the giant
 - `scenes/ui/`: the message that pops up at the top
@@ -83,6 +97,7 @@ The room is a finished picture on simple 3D furniture, and the thieves, the gian
 godot --headless --path . --import
 godot --headless --path . -s tests/test_home.gd
 godot --headless --path . -s tests/test_lobby.gd
+godot --headless --path . -s tests/test_maps.gd
 godot --headless --path . -s tests/test_heist.gd
 ```
 

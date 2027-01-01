@@ -24,10 +24,13 @@ var giant: HeistGiant
 var cage := HeistCage.new()
 var noise := 0.0
 var score := 0
-var time_left := HeistRules.ROUND_TIME
+var time_left := map.difficulty.round_time
 ## How many of each kind went through the hole.
 var stolen := {}
 var over := false
+## What can't be undone any more, for the goals.
+var woken := false
+var caught := false
 ## How long the way out has been held, from 0 to 1.
 var leaving := 0.0
 
@@ -111,7 +114,7 @@ func _exit_tree() -> void:
 func _keep_smooth() -> void:
 	var delta := get_process_delta_time()
 	# A single long frame is something loading, not a slow PC.
-	if Settings.simpler >= SIMPLEST or HeistRules.ROUND_TIME - time_left < 0.5 or delta > 0.25 or SceneChanger.busy:
+	if Settings.simpler >= SIMPLEST or map.difficulty.round_time - time_left < 0.5 or delta > 0.25 or SceneChanger.busy:
 		return
 	_watched_time += delta
 	_watched_frames += 1
@@ -424,7 +427,7 @@ func make_noise(amount: float, where: Vector2, maker: HeistThief = null) -> void
 	giant.hear(where, maker)
 	if giant.is_awake():
 		return
-	noise = minf(1.0, noise + amount * map.noise * HeistRules.noise_share(thieves.size()))
+	noise = minf(1.0, noise + amount * map.difficulty.noise * HeistRules.noise_share(thieves.size()))
 	_quiet_for = 0.0
 	if noise >= 1.0:
 		giant.wake(where)
@@ -499,6 +502,7 @@ func _move_shards(delta: float) -> void:
 
 func _on_giant_woke_up() -> void:
 	noise = 1.0
+	woken = true
 	%Snore.stop()
 	_play(%WakeSound)
 	_buzz_all(0.4, 0.5, 0.5)
@@ -538,6 +542,7 @@ func _catch(thief: HeistThief) -> void:
 	if thief.loot:
 		_let_go(thief)
 	thief.be_caught()
+	caught = true
 	_play(%SpottedSound, 0.7)
 	HeistInput.buzz(thief.device, 1.0, 1.0, 0.6)
 	var free := thieves.any(func(other: HeistThief) -> bool: return other.state == HeistThief.State.FREE)
@@ -561,9 +566,9 @@ func _on_giant_let_go(thief: HeistThief) -> void:
 	if over:
 		return
 	if thieves.size() > 1:
-		notice.say("Free P%d from the cage within %d seconds!" % [thief.place + 1, int(HeistRules.CAGE_TIME)], 3.0)
+		notice.say("Free P%d from the cage within %d seconds!" % [thief.place + 1, int(map.difficulty.cage_time)], 3.0)
 	else:
-		notice.say("Shake the cage open within %d seconds!" % int(HeistRules.CAGE_TIME), 3.0)
+		notice.say("Shake the cage open within %d seconds!" % int(map.difficulty.cage_time), 3.0)
 
 
 func _on_cage_opened(prisoners: Array[HeistThief]) -> void:
@@ -615,6 +620,7 @@ func finish(reason: End) -> void:
 	if over:
 		return
 	over = true
+	HeistProgress.add(map, goals_done(), score)
 	%Snore.stop()
 	for thief in thieves:
 		thief.stick = Vector2.ZERO
@@ -628,6 +634,20 @@ func finish(reason: End) -> void:
 	finished.emit(reason)
 	await get_tree().create_timer(1.7, false).timeout
 	%Result.open(self, reason)
+
+
+## The numbers of the goals that are reached.
+func goals_done() -> Array[int]:
+	var done: Array[int] = []
+	for i in map.goals.size():
+		if map.goals[i].state(self) == HeistGoal.State.DONE:
+			done.append(i)
+	return done
+
+
+func goal_reached(goal: int) -> void:
+	_play(%LootSound, 0.8)
+	notice.say("Enough loot! Leave, or take more" if goal == 0 else "Goal reached: %s" % map.goals[goal].words.to_lower(), 2.6)
 
 
 # --- What you see

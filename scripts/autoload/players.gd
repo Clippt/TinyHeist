@@ -17,7 +17,10 @@ const KEYBOARD_ENTER := -3
 
 ## True during a heist. Players then keep their place when their controller switches off,
 ## and take the next controller that connects.
-var playing := false
+var playing := false:
+	set(value):
+		playing = value
+		_waiting.clear()
 
 var _devices := PackedInt32Array([NOBODY, NOBODY, NOBODY, NOBODY])
 ## The thief of each player, as an index into Thieves.

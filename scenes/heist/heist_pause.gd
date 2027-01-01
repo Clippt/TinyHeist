@@ -24,6 +24,8 @@ func open(place: int) -> void:
 		return
 	get_tree().paused = true
 	_show_who("by P%d" % (place + 1) if place >= 0 else "", place)
+	%PauseGoals.heist = owner
+	owner.hud.put_goals_away()
 	show()
 	_keep.grab_focus()
 

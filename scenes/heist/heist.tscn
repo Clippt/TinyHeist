@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://scenes/heist/heist_result.gd" id="result"]
 [ext_resource type="Script" path="res://scripts/ui/hint_bar.gd" id="hints"]
 [ext_resource type="Script" path="res://scripts/ui/menu_button.gd" id="button"]
+[ext_resource type="Script" path="res://scripts/ui/goal_list.gd" id="goals"]
 [ext_resource type="PackedScene" path="res://scenes/ui/notice.tscn" id="notice"]
 [ext_resource type="Texture2D" path="res://assets/heist/room.webp" id="room"]
 [ext_resource type="Texture2D" path="res://assets/heist/den.webp" id="den"]
@@ -270,6 +271,34 @@ text = "by P1"
 horizontal_alignment = 1
 vertical_alignment = 1
 
+[node name="PauseGoalsBox" type="Panel" parent="Pause"]
+unique_name_in_owner = true
+offset_left = 1384.0
+offset_top = 166.0
+offset_right = 1900.0
+offset_bottom = 420.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("result_panel")
+
+[node name="GoalsTitle" type="Label" parent="Pause/PauseGoalsBox"]
+offset_left = 40.0
+offset_top = 18.0
+offset_right = 480.0
+offset_bottom = 88.0
+theme_override_font_sizes/font_size = 52
+text = "Goals"
+vertical_alignment = 1
+
+[node name="PauseGoals" type="Control" parent="Pause/PauseGoalsBox"]
+unique_name_in_owner = true
+offset_left = 30.0
+offset_top = 90.0
+offset_right = 496.0
+offset_bottom = 230.0
+mouse_filter = 2
+script = ExtResource("goals")
+font_size = 28
+
 [node name="Menu" type="Control" parent="Pause"]
 anchors_preset = 15
 anchor_right = 1.0
@@ -385,6 +414,34 @@ text = "You all got out"
 horizontal_alignment = 1
 vertical_alignment = 1
 
+[node name="GoalsBox" type="Panel" parent="Result"]
+unique_name_in_owner = true
+offset_left = 60.0
+offset_top = 60.0
+offset_right = 1060.0
+offset_bottom = 388.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("result_panel")
+
+[node name="GoalsTitle" type="Label" parent="Result/GoalsBox"]
+offset_left = 40.0
+offset_top = 18.0
+offset_right = 960.0
+offset_bottom = 88.0
+theme_override_font_sizes/font_size = 52
+text = "Goals"
+vertical_alignment = 1
+
+[node name="Goals" type="Control" parent="Result/GoalsBox"]
+unique_name_in_owner = true
+offset_left = 40.0
+offset_top = 88.0
+offset_right = 960.0
+offset_bottom = 308.0
+mouse_filter = 2
+script = ExtResource("goals")
+font_size = 42
+
 [node name="Menu" type="Control" parent="Result"]
 unique_name_in_owner = true
 anchors_preset = 15
@@ -412,14 +469,14 @@ theme_override_font_sizes/font_size = 50
 text = "Next: kitchen"
 script = ExtResource("button")
 
-[node name="Lobby" type="Button" parent="Result/Menu"]
+[node name="Maps" type="Button" parent="Result/Menu"]
 unique_name_in_owner = true
 offset_left = 1185.0
 offset_top = 954.0
 offset_right = 1805.0
 offset_bottom = 1046.0
 theme_override_font_sizes/font_size = 50
-text = "Back to the lobby"
+text = "Choose a map"
 script = ExtResource("button")
 
 [node name="WinSound" type="AudioStreamPlayer" parent="Result"]

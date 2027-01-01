@@ -14,6 +14,11 @@ const FACES := {asleep = "gs", stirring = "gw", awake = "gh"}
 ## From back to front.
 enum Layer { RINGS, ROOM, NAMES, HELP, BAR, FACE }
 
+## The goals show this long at the start, and this long again when one of them changes.
+const GOALS_FIRST := 14.0
+const GOALS_AGAIN := 5.0
+const GOALS_SIZE := 30
+
 var heist: Heist
 var score_shown := 0.0
 
@@ -26,6 +31,10 @@ var _pops: Array[Dictionary] = []
 var _rings: Array[Dictionary] = []
 var _layers: Array[Node2D] = []
 var _parts := {}
+var _goals_left := GOALS_FIRST
+var _goals_seen := 0.0
+var _goal_states: Array = []
+var _goal_counts: Array = []
 
 
 func pop(words: String, at: Vector3, color: Color) -> void:
@@ -52,6 +61,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	score_shown = move_toward(score_shown, heist.score, maxf(200.0, absf(heist.score - score_shown) * 6.0) * delta)
+	_watch_goals(delta)
 	_score_pop = move_toward(_score_pop, 0.0, delta * 3.5)
 	var had_rings := not _rings.is_empty()
 	for list: Array[Dictionary] in [_pops, _rings]:
@@ -97,6 +107,7 @@ func _show_everything() -> void:
 	_show_cage()
 	_show_pops()
 	_show_score()
+	_show_goals()
 	if heist.giant.is_hunting():
 		_show_hunt()
 	else:
@@ -229,7 +240,7 @@ func _show_cage() -> void:
 	part.scale = Vector2.ONE * (1.0 + (0.12 * absf(sin(Time.get_ticks_msec() * 0.008)) if hurry else 0.0))
 	# Under the cage, as a bar that runs out.
 	part.show_as([seconds, hurry, roundi(left * 4)], on_screen(HeistFloor.spot(heist.cage.at - Vector2(0, HeistCage.SIZE), 0.0)) + Vector2(0, 40),
-			_paint_cage_time.bind(seconds, left / HeistRules.CAGE_TIME, hurry))
+			_paint_cage_time.bind(seconds, left / heist.map.difficulty.cage_time, hurry))
 
 
 func _paint_cage_time(canvas: CanvasItem, seconds: int, part: float, hurry: bool) -> void:
@@ -323,12 +334,64 @@ func _show_pops() -> void:
 
 func _show_score() -> void:
 	var words := str(roundi(score_shown))
-	_part(Layer.BAR, "score").show_as(words, Vector2.ZERO, func(canvas: CanvasItem) -> void:
-		Paint.pill(canvas, Rect2(48, TOP, Paint.text_width(words, 62) + 142, 92), Color(Palette.INK, 0.88))
-		Paint.text(canvas, Rect2(146, TOP, 600, 92), words, 62, Palette.CREAM, HORIZONTAL_ALIGNMENT_LEFT))
+	# How much it takes, until that is reached.
+	var wanted := " / %d" % heist.map.goals[0].amount if heist.score < heist.map.goals[0].amount else ""
+	_part(Layer.BAR, "score").show_as(words + wanted, Vector2.ZERO, func(canvas: CanvasItem) -> void:
+		var width := Paint.text_width(words, 62)
+		Paint.pill(canvas, Rect2(48, TOP, width + Paint.text_width(wanted, 42) + 142, 92), Color(Palette.INK, 0.88))
+		Paint.text(canvas, Rect2(146, TOP, 600, 92), words, 62, Palette.CREAM if wanted else Palette.GOLD, HORIZONTAL_ALIGNMENT_LEFT)
+		Paint.text(canvas, Rect2(146 + width, TOP + 6, 300, 92), wanted, 42, Color("aab2f0"), HORIZONTAL_ALIGNMENT_LEFT))
 	var coin := _part(Layer.BAR, "coin")
 	coin.scale = Vector2.ONE * (1.0 + 0.25 * _score_pop)
 	coin.show_as(true, Vector2(100, TOP + 45), func(canvas: CanvasItem) -> void: draw_coin(canvas, Vector2.ZERO, 31))
+
+
+## Says when a goal is reached, and brings the list back when something in it changes.
+func _watch_goals(delta: float) -> void:
+	# A long message needs the same place, so the list waits for it.
+	if not _message_in_the_way():
+		_goals_left -= delta
+	var states := GoalList.states_of(heist)
+	var counts := GoalList.progress_of(heist)
+	if states == _goal_states and counts == _goal_counts:
+		return
+	if not _goal_states.is_empty() and not heist.over:
+		_goals_left = maxf(_goals_left, GOALS_AGAIN)
+		for i in states.size():
+			if states[i] == HeistGoal.State.DONE and _goal_states[i] != HeistGoal.State.DONE:
+				heist.goal_reached(i)
+	_goal_states = states
+	_goal_counts = counts
+
+
+func _message_in_the_way() -> bool:
+	return heist.notice.modulate.a > 0.0 and heist.notice.position.x < 68.0 + GoalList.width_of(heist.map, GOALS_SIZE) + 44.0
+
+
+## The pause menu shows the goals itself.
+func put_goals_away() -> void:
+	_goals_left = 0.0
+	_goals_seen = 0.0
+	if _parts.has("goals"):
+		_parts.goals.hide()
+
+
+func _show_goals() -> void:
+	var wanted := _goals_left > 0.0 and not heist.over and not _message_in_the_way()
+	_goals_seen = move_toward(_goals_seen, 1.0 if wanted else 0.0, get_process_delta_time() * 4.0)
+	if _goals_seen <= 0.0:
+		return
+	var part := _part(Layer.BAR, "goals")
+	part.modulate.a = _goals_seen
+	part.show_as([_goal_states, _goal_counts], Vector2(48, TOP + 104), _paint_goals)
+
+
+func _paint_goals(canvas: CanvasItem) -> void:
+	var width := GoalList.width_of(heist.map, GOALS_SIZE)
+	Paint.pill(canvas, Rect2(0, 0, width + 44, GOALS_SIZE * GoalList.ROW * _goal_states.size() + 24), Color(Palette.INK, 0.88), 30)
+	canvas.draw_set_transform(Vector2(20, 12))
+	GoalList.paint(canvas, heist.map, _goal_states, _goal_counts, width, GOALS_SIZE)
+	canvas.draw_set_transform(Vector2.ZERO)
 
 
 static func draw_coin(canvas: CanvasItem, center: Vector2, radius: float) -> void:
@@ -387,7 +450,7 @@ static func _block(i: int) -> Rect2:
 
 func _show_hunt() -> void:
 	var left := heist.giant.hunt_left
-	var long := roundi(maxf(26, (TROUGH.size.x - 10) * left / HeistRules.HUNT_TIME))
+	var long := roundi(maxf(26, (TROUGH.size.x - 10) * left / heist.map.difficulty.hunt_time))
 	_part(Layer.BAR, "hunt").show_as(true, Vector2.ZERO, func(canvas: CanvasItem) -> void:
 		Shapes.new().pill(BAR.grow(5), HUNT_EDGE).pill(BAR, HUNT_BACK.darkened(0.1)).pill(TROUGH, Color("3a0a12")).draw(canvas)
 		Paint.text(canvas, Rect2(BAR.position.x + 36, TOP, 200, 92), "Hide!", 50, Palette.CREAM, HORIZONTAL_ALIGNMENT_LEFT))

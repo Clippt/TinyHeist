@@ -5,12 +5,15 @@ extends RefCounted
 
 static var _all: Array[HeistMap] = []
 
+## The name its stars are saved under. Never change it.
+var id := ""
 var title := ""
+var difficulty: HeistDifficulty
+## Three things to do here. The first is always an amount of loot.
+var goals: Array[HeistGoal] = []
 var picture := ""
 var small_picture := ""
 var mesh := ""
-## Above 1 the giant sleeps lighter: every noise counts for more. Below 1 it counts for less.
-var noise := 1.0
 ## The giant in the clothes it wears here.
 var giant := "giant"
 ## True when it sleeps lying in a bed. Everywhere else it sleeps sitting.
@@ -72,10 +75,15 @@ var lamps: Array[Vector4] = []
 var lamp_colors: Array[Vector3] = []
 
 
+## From the easiest to the hardest.
 static func all() -> Array[HeistMap]:
 	if _all.is_empty():
-		_all = [_living_room(), _kitchen(), _bathroom(), _bedroom(), _garden()]
+		_all = [_garden(), _living_room(), _bedroom(), _bathroom(), _kitchen()]
 	return _all
+
+
+static func named(wanted: String) -> HeistMap:
+	return all().filter(func(map: HeistMap) -> bool: return map.id == wanted)[0]
 
 
 ## The room after this one.
@@ -90,7 +98,14 @@ func kinds() -> Array[String]:
 
 static func _living_room() -> HeistMap:
 	var map := HeistMap.new()
+	map.id = "living_room"
 	map.title = "Living room"
+	map.difficulty = HeistDifficulty.of(2)
+	map.goals = [
+		HeistGoal.make(HeistGoal.Kind.SCORE, "Steal loot worth 750", 750),
+		HeistGoal.make(HeistGoal.Kind.STEAL, "Steal the phone", 1, "phone"),
+		HeistGoal.make(HeistGoal.Kind.KEEP_WHOLE, "Don't break the vase"),
+	]
 	map.picture = "res://assets/heist/room.webp"
 	map.small_picture = "res://assets/heist/room_small.webp"
 	map.mesh = "res://assets/heist/models/room.res"
@@ -144,11 +159,17 @@ static func _living_room() -> HeistMap:
 
 static func _kitchen() -> HeistMap:
 	var map := HeistMap.new()
+	map.id = "kitchen"
 	map.title = "Kitchen"
+	map.difficulty = HeistDifficulty.of(5)
+	map.goals = [
+		HeistGoal.make(HeistGoal.Kind.SCORE, "Steal loot worth 1000", 1000),
+		HeistGoal.make(HeistGoal.Kind.STEAL, "Steal 2 spoons", 2, "spoon"),
+		HeistGoal.make(HeistGoal.Kind.EARLY, "Finish with 0:20 left", 20),
+	]
 	map.picture = "res://assets/heist/kitchen.webp"
 	map.small_picture = "res://assets/heist/kitchen_small.webp"
 	map.mesh = "res://assets/heist/models/kitchen.res"
-	map.noise = 1.2
 	map.giant = "giant_chef"
 	map.hole = Vector2(12.5, 14)
 	map.starts = [Vector2(11.3, 11.6), Vector2(13.7, 11.6), Vector2(11.2, 9.9), Vector2(14.2, 9.9)]
@@ -200,11 +221,17 @@ static func _kitchen() -> HeistMap:
 
 static func _bathroom() -> HeistMap:
 	var map := HeistMap.new()
+	map.id = "bathroom"
 	map.title = "Bathroom"
+	map.difficulty = HeistDifficulty.of(4)
+	map.goals = [
+		HeistGoal.make(HeistGoal.Kind.SCORE, "Steal loot worth 950", 950),
+		HeistGoal.make(HeistGoal.Kind.STEAL, "Steal the rubber duck", 1, "duck"),
+		HeistGoal.make(HeistGoal.Kind.KEEP_FREE, "Nobody gets caught"),
+	]
 	map.picture = "res://assets/heist/bathroom.webp"
 	map.small_picture = "res://assets/heist/bathroom_small.webp"
 	map.mesh = "res://assets/heist/models/bathroom.res"
-	map.noise = 1.1
 	map.giant = "giant_bath"
 	map.hole = Vector2(12.8, 14)
 	map.starts = [Vector2(11.6, 11.6), Vector2(14.0, 11.6), Vector2(11.5, 9.9), Vector2(14.5, 9.9)]
@@ -256,7 +283,14 @@ static func _bathroom() -> HeistMap:
 
 static func _bedroom() -> HeistMap:
 	var map := HeistMap.new()
+	map.id = "bedroom"
 	map.title = "Bedroom"
+	map.difficulty = HeistDifficulty.of(3)
+	map.goals = [
+		HeistGoal.make(HeistGoal.Kind.SCORE, "Steal loot worth 850", 850),
+		HeistGoal.make(HeistGoal.Kind.STEAL, "Steal the ring from the table", 1, "ring"),
+		HeistGoal.make(HeistGoal.Kind.KEEP_ASLEEP, "Never wake the giant"),
+	]
 	map.picture = "res://assets/heist/bedroom.webp"
 	map.small_picture = "res://assets/heist/bedroom_small.webp"
 	map.mesh = "res://assets/heist/models/bedroom.res"
@@ -311,11 +345,17 @@ static func _bedroom() -> HeistMap:
 
 static func _garden() -> HeistMap:
 	var map := HeistMap.new()
+	map.id = "garden"
 	map.title = "Garden"
+	map.difficulty = HeistDifficulty.of(1)
+	map.goals = [
+		HeistGoal.make(HeistGoal.Kind.SCORE, "Steal loot worth 600", 600),
+		HeistGoal.make(HeistGoal.Kind.STEAL, "Bring home 6 strawberries", 6, "berry"),
+		HeistGoal.make(HeistGoal.Kind.STEAL, "Steal the golden apple", 1, "apple"),
+	]
 	map.picture = "res://assets/heist/garden.webp"
 	map.small_picture = "res://assets/heist/garden_small.webp"
 	map.mesh = "res://assets/heist/models/garden.res"
-	map.noise = 0.85
 	map.giant = "giant_garden"
 	map.hole = Vector2(0, 14)
 	map.starts = [Vector2(-1.2, 11.6), Vector2(1.2, 11.6), Vector2(-1.6, 9.9), Vector2(1.6, 9.9)]
