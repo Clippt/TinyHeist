@@ -278,7 +278,7 @@ static func button_for(device: int) -> String:
 ## Zzz while it sleeps, and a question mark while it looks around.
 func _show_giant_signs() -> void:
 	var giant := heist.giant
-	var head := on_screen(giant.position + Vector3(0, 9.2, 0)) + Vector2(110, 60)
+	var head := on_screen(giant.head()) + (Vector2(40, -20) if giant.state == HeistGiant.State.ASLEEP and HeistFloor.map.bed else Vector2(110, 60))
 	if giant.state == HeistGiant.State.ASLEEP:
 		var now := Time.get_ticks_msec() / 1000.0
 		for i in 3:
@@ -289,7 +289,7 @@ func _show_giant_signs() -> void:
 			part.show_as(true, head + Vector2(24 + along * 90 + 10 * sin(along * 7), -along * 100), _paint_words.bind("Z", Palette.CREAM, 64, 16, 0.8))
 	elif giant.state in [HeistGiant.State.WAKING, HeistGiant.State.LOOKING, HeistGiant.State.SEARCHING] or (giant.state == HeistGiant.State.RISING and not giant.is_hunting()):
 		# Below the messages, where it stays in sight.
-		_show_sign("look", Vector2(head.x + 30, maxf(head.y + 40, 330.0)), 1.25, "?", Color("e08a1e"))
+		_show_sign("look", Vector2(head.x + (130 if HeistFloor.map.bed and giant.state != HeistGiant.State.SEARCHING else 30), maxf(head.y + 40, 330.0)), 1.25, "?", Color("e08a1e"))
 
 
 func _paint_words(canvas: CanvasItem, words: String, color: Color, font_size: int, outline: int, outline_alpha: float) -> void:

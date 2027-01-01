@@ -7,15 +7,14 @@ uniform sampler2D picture : filter_linear, repeat_disable;
 uniform vec3 tint = vec3(1.0);
 uniform vec3 shadow = vec3(0.36, 0.34, 0.52);
 
-varying vec3 color;
-
 void fragment() {
-	vec3 c = texture(picture, SCREEN_UV).rgb;
-	// Shown colours to light, because adding light works on light.
-	color = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)) * tint;
 	ALBEDO = vec3(1.0);
 }
 
+// The picture is looked up here instead of in fragment(): that runs once more for the shadows.
 void light() {
+	vec3 c = texture(picture, SCREEN_UV).rgb;
+	// Shown colours to light, because adding light works on light.
+	vec3 color = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)) * tint;
 	DIFFUSE_LIGHT += color * mix(shadow, vec3(1.0), ATTENUATION);
 }

@@ -23,6 +23,7 @@ config/icon="res://icon.png"
 Settings="*res://scripts/autoload/settings.gd"
 InputDevice="*res://scripts/autoload/input_device.gd"
 Players="*res://scripts/autoload/players.gd"
+Extras="*res://scripts/autoload/extras.gd"
 SceneChanger="*res://scripts/autoload/scene_changer.gd"
 ControllerNotice="*res://scripts/autoload/controller_notice.gd"
 

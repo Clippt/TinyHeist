@@ -21,18 +21,13 @@ varying vec3 paint;
 varying float dressed;
 varying vec3 rest;
 varying vec3 place;
-varying vec3 lit;
-varying vec3 body;
-varying vec3 bump;
-varying vec4 surface; // roughness, shine, wrap, metal
-varying vec3 glow;
 
-float hash(vec3 p) { p = fract(p * vec3(0.1031, 0.11369, 0.13787)); p += dot(p, p.yzx + 19.19); return fract((p.x + p.y) * p.z); }
+/// Soft random spots, drawn beforehand: looking them up is much faster than making them up.
+uniform sampler3D grain : filter_linear, repeat_enable;
+
 float noise(vec3 p) {
 	vec3 i = floor(p), f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
-			mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+	return texture(grain, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 32.0).r;
 }
 
 void vertex() {
@@ -44,14 +39,21 @@ void vertex() {
 }
 
 void fragment() {
+	ALBEDO = vec3(1.0);
+}
+
+vec3 film(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
+
+// Everything is worked out here instead of in fragment(): that runs once more for the shadows.
+void light() {
 	vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	vec3 v = normalize(CAMERA_POSITION_WORLD - place);
+	vec3 v = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
 	if (dot(n, v) < 0.0) { n = -n; }
 	vec3 b = paint;
 	if (dressed > 0.5) { b = cloth * dot(paint, vec3(1.0)) / dot(cloth_drawn, vec3(1.0)); }
 	float rough = 0.75, shine = 0.12, wrap = 0.15, fuzz = 0.0, metal = 0.0;
 	vec3 rp = rest;
-	glow = vec3(0.0);
+	vec3 glow = vec3(0.0);
 	if (kind == 1 || kind == 11 || kind == 7 || kind == 16 || kind == 17 || kind == 19) {
 		fuzz = 0.55; b *= 0.86 + 0.28 * noise(rp * 90.0); shine = 0.05; wrap = 0.3;
 	}
@@ -117,24 +119,11 @@ void fragment() {
 	if (metal > 0.0) { c += b * (smoothstep(-0.2, 0.9, mirror.y) + 0.8 * smoothstep(0.75, 0.9, sin(mirror.x * 4.0 - mirror.z * 3.0))) * 0.75 * (shade_high * 2.0 + sun * 0.35); }
 	if (kind == 4 || kind == 22) { c += vec3(0.35, 0.4, 0.5) * smoothstep(0.35, 0.9, mirror.y) * 0.35; }
 	if (kind == 6 || kind == 15) { c = mix(c, b * 1.3, kind == 6 ? 1.0 : 0.75); }
-	lit = c;
-	body = b;
-	bump = n;
-	surface = vec4(rough, shine, wrap, metal);
-	ALBEDO = vec3(1.0);
-}
-
-vec3 film(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
-
-void light() {
-	float k = ATTENUATION, wrap = surface.z, metal = surface.w, rough = surface.x;
-	vec3 v = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
-	float nl = dot(bump, SUN), d = max((nl + wrap) / (1.0 + wrap), 0.0);
-	vec3 c = lit;
+	// And the sun, with its shadows.
+	float k = ATTENUATION, nl = dot(n, SUN), d = max((nl + wrap) / (1.0 + wrap), 0.0);
 	if (kind != 6 && kind != 15) {
-		c += body * sun * (vec3(d) * k + glow * max(0.0, (nl + 0.6) / 1.6 - d) * (0.35 + 0.65 * k)) * (1.0 - 0.6 * metal);
-		float e = 2.0 / (rough * rough * rough * rough + 0.002);
-		c += sun * k * step(0.0, nl) * pow(max(dot(bump, normalize(SUN + v)), 0.0), e) * surface.y * (e + 8.0) / 90.0 * mix(vec3(1.0), body * 2.2, metal) * 0.8;
+		c += b * sun * (vec3(d) * k + glow * max(0.0, (nl + 0.6) / 1.6 - d) * (0.35 + 0.65 * k)) * (1.0 - 0.6 * metal);
+		c += sun * k * step(0.0, nl) * pow(max(dot(n, normalize(SUN + v)), 0.0), e) * shine * (e + 8.0) / 90.0 * mix(vec3(1.0), b * 2.2, metal) * 0.8;
 	}
 	// The same film look as the picture of the room.
 	c = pow(film(c), vec3(1.0 / 2.2));

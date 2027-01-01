@@ -124,11 +124,23 @@ func can_see(from: Vector2, to: Vector2, up := false, bent := false) -> bool:
 
 ## How far the look gets from one place to another, from 0 to 1.
 func ray(from: Vector2, to: Vector2, under := false) -> float:
+	return ray_past(walls(from, under), from, to)
+
+
+## The furniture that can be in the way of someone who looks from here.
+func walls(from: Vector2, under := false) -> Array[Rect2]:
+	var list := boxes.duplicate()
+	if not under:
+		list.append(map.table)
+	# The giant looks out over the chair it sits in.
+	return list.filter(func(box: Rect2) -> bool: return not box.grow(0.3).has_point(from))
+
+
+## The same as ray(), for many looks from one place.
+func ray_past(furniture: Array[Rect2], from: Vector2, to: Vector2) -> float:
 	var best := 1.0
-	for box: Rect2 in boxes if under else boxes + [map.table]:
-		# The giant looks out over the chair it sits in.
-		if not box.grow(0.3).has_point(from):
-			best = minf(best, _hit_box(from, to, box))
+	for box in furniture:
+		best = minf(best, _hit_box(from, to, box))
 	for thing in map.rounds:
 		best = minf(best, _hit_round(from, to, Vector2(thing.x, thing.y), thing.z))
 	return best

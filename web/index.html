@@ -147,6 +147,7 @@ p { margin: 0; max-width: 46em; text-shadow: 0 2px 6px #0d1030; }
     });
     // The game starts behind this cover. Browsers only allow sound after a click, so Start stays.
     window.gameReady = () => {
+      addExtra();
       bar.hidden = true;
       start.disabled = false;
       start.textContent = 'Start';
@@ -163,6 +164,20 @@ p { margin: 0; max-width: 46em; text-shadow: 0 2px 6px #0d1030; }
       // Let the page show that first: the next part keeps the browser busy.
       return new Promise((next) => setTimeout(next, 50));
     }).then(() => engine.start({ args: ['--main-pack', 'game.pck'] })).catch(fail);
+    // What only the lobby and the heist need comes while the home screen already shows.
+    // The game looks at extraReady to know that it can open the file.
+    const fetchExtra = () => fetch('extra.pck').then((answer) => {
+      if (!answer.ok) throw new Error('extra.pck: ' + answer.status);
+      return answer.arrayBuffer();
+    });
+    const addExtra = () => fetchExtra().then((file) => {
+      engine.copyToFS('/tmp/extra.pck', file);
+      window.extraReady = true;
+    }).catch((error) => {
+      console.warn(error);
+      setTimeout(addExtra, 2000);
+    });
+
   }
 }
 </script>

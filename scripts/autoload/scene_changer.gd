@@ -6,6 +6,7 @@ const FADE_TIME := 0.22
 var busy := false
 
 var _cover := ColorRect.new()
+var _waiting := Label.new()
 
 
 func _ready() -> void:
@@ -16,6 +17,13 @@ func _ready() -> void:
 	_cover.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_cover)
+	_waiting.text = "Getting the room ready…"
+	_waiting.add_theme_font_size_override("font_size", 52)
+	_waiting.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_waiting.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_waiting.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_waiting.hide()
+	add_child(_waiting)
 	if DisplayServer.get_name() != "headless":
 		_open_game()
 
@@ -46,6 +54,10 @@ func go_to(path: String) -> void:
 	# Ignore buttons until the new screen shows, so one press can't act twice.
 	get_tree().root.gui_disable_input = true
 	await _fade_to(1.0)
+	if path == WarmUp.HEIST and not Extras.here:
+		_waiting.show()
+		await Extras.arrived
+		_waiting.hide()
 	var error := get_tree().change_scene_to_file(path)
 	if error != OK:
 		push_error("Could not open %s: %s" % [path, error_string(error)])

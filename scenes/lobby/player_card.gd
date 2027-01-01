@@ -101,7 +101,7 @@ func _process(delta: float) -> void:
 
 
 func _load_hop(delta: float) -> void:
-	if _sheets.size() == Thieves.PORTRAIT_SHEETS:
+	if _sheets.size() == Thieves.PORTRAIT_SHEETS or not Extras.here:
 		return
 	_load_wait -= delta
 	if _load_wait <= 0.0 or _is_ready:

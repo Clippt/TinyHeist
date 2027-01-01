@@ -69,7 +69,7 @@ func _ready() -> void:
 	giant.spotted.connect(_on_giant_spotted)
 	giant.hand_down.connect(_on_hand_down)
 	giant.stepped.connect(_on_giant_stepped)
-	giant.gave_up.connect(func() -> void: notice.say("It gives up and goes back to its chair", 2.0))
+	giant.gave_up.connect(func() -> void: notice.say("It gives up and goes back to sleep", 2.0))
 	giant.got_up.connect(func() -> void: notice.say("It gets up to search the room. Keep out of its sight!", 2.4))
 	giant.peeked.connect(func() -> void: notice.say("It looks under the table!", 1.8))
 	giant.fell_asleep.connect(_on_giant_fell_asleep)
@@ -124,6 +124,9 @@ func _draw_simpler() -> void:
 	var web := OS.has_feature("web")
 	view.msaa_3d = Viewport.MSAA_DISABLED if level >= 3 or (web and level >= 1) else (Viewport.MSAA_2X if web or level >= 1 else Viewport.MSAA_4X)
 	view.scaling_3d_scale = [1.0, 1.0, 0.75, 0.6, 0.5][level]
+	# Softer edges cost a lot and hardly show.
+	RenderingServer.directional_soft_shadow_filter_set_quality(
+			RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW if web or level >= 1 else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
 	RenderingServer.directional_shadow_atlas_set_size(1024 if level >= 3 else (2048 if web or level >= 1 else 4096), true)
 
 
@@ -649,6 +652,7 @@ func _add_one(kind: String, at: Vector2, up := false) -> void:
 func _add_model(model: String, at: Vector3) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
 	node.mesh = load(MODELS + model + ".res")
+	node.lod_bias = HeistFigure.SMALL
 	node.material_override = HeistFigure.make_material()
 	node.position = at
 	add_child(node)
@@ -703,7 +707,7 @@ func _show_sight() -> void:
 	var side := maxf(width, HeistRules.NEAR_WIDTH) if not giant.bent else width
 	_sight_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	# A wide short piece beside the long one: that close it notices everyone.
-	for piece: Array in [[-side, -width, 10, HeistRules.NEAR_SIGHT], [-width, width, 56, _sight_reach()], [width, side, 10, HeistRules.NEAR_SIGHT]]:
+	for piece: Array in [[-side, -width, 8, HeistRules.NEAR_SIGHT], [-width, width, 44, _sight_reach()], [width, side, 8, HeistRules.NEAR_SIGHT]]:
 		if piece[0] < piece[1]:
 			_add_sight(from, piece[0], piece[1], piece[2], piece[3])
 	_sight_mesh.surface_end()
@@ -718,9 +722,10 @@ func _sight_reach() -> float:
 func _add_sight(from: Vector2, first: float, end_angle: float, rays: int, reach: float) -> void:
 	var last := Vector2.ZERO
 	var last_part := 0.0
+	var furniture := room.walls(from, giant.bent)
 	for i in rays + 1:
 		var way := Vector2.from_angle(giant.look + lerpf(first, end_angle, float(i) / rays))
-		var part := room.ray(from, from + way * reach, giant.bent)
+		var part := room.ray_past(furniture, from, from + way * reach)
 		var end := from + way * reach * part
 		if i > 0:
 			for corner: Array in [[from, 0.0, i - 0.5], [last, last_part, i - 1.0], [end, part, i]]:

@@ -73,7 +73,7 @@ const NOISE_STIR := 0.55
 
 # --- The giant
 const WAKE_TIME := 1.6
-## First it looks around from its chair, then it gets up and searches the room.
+## First it looks around from where it slept, then it gets up and searches the room.
 const LOOK_TIME := 2.8
 const SEARCH_TIME := 17.0
 const SEARCH_SPEED := 3.7
@@ -100,6 +100,8 @@ const HUNT_WIDTH := deg_to_rad(62)
 const NOTICE_TIME := 0.18
 const NOTICE_NEAR_TIME := 0.1
 const RISE_TIME := 1.1
+## Only where it sleeps in a bed.
+const LIE_DOWN_TIME := 1.7
 const HUNT_TIME := 20.0
 const HUNT_SPEED := 4.5
 ## Out of sight this long and it gives up.

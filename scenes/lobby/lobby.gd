@@ -7,6 +7,9 @@ signal left_for_home
 
 const TITLE := "Who's in?"
 const COUNTDOWN := 3
+## Loading the heist waits this long after a choice, and rests this long between two things.
+const PREPARE_WAIT := 1.2
+const PREPARE_GAP := 0.08
 
 ## How far a stick must go to change the thief, and come back before it can again.
 const STICK_PUSHED := 0.6
@@ -19,6 +22,7 @@ var counting := false
 
 var _count := 0
 var _wait := 0.0
+var _prepare_wait := PREPARE_WAIT
 ## How many players the countdown started with.
 var _counted_players := 0
 ## Controllers whose stick is still pushed sideways.
@@ -43,6 +47,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_prepare_heist(delta)
 	if not counting:
 		return
 	_wait -= delta
@@ -138,7 +143,20 @@ func _change_thief_at(step: int, place: int) -> void:
 	if counting or Players.is_ready_at(place):
 		return
 	Players.change_thief(place, step)
+	_prepare_wait = PREPARE_WAIT
 	%MoveSound.play()
+
+
+## Once the players have chosen for a moment, the heist is loaded bit by bit.
+func _prepare_heist(delta: float) -> void:
+	_prepare_wait -= delta
+	if _prepare_wait > 0.0 or Players.count() == 0 or SceneChanger.busy or not Extras.here or DisplayServer.get_name() == "headless":
+		return
+	var thieves: Array[int] = []
+	for place in Players.PLACES:
+		if Players.has_joined(place):
+			thieves.append(Players.thief_at(place))
+	_prepare_wait = PREPARE_GAP if WarmUp.prepare_one(HeistFloor.map, thieves) else PREPARE_WAIT
 
 
 ## The room belongs to everyone, so anyone can change it.
@@ -146,6 +164,7 @@ func _change_room() -> void:
 	if counting or SceneChanger.busy:
 		return
 	HeistFloor.map = HeistFloor.map.next()
+	_prepare_wait = PREPARE_WAIT
 	%RoomChoice.queue_redraw()
 	%MoveSound.play()
 

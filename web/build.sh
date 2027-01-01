@@ -6,6 +6,7 @@ rm -rf build/web
 mkdir -p build/web
 touch build/.gdignore
 "${GODOT:-godot}" --headless --path . --export-release Web build/web/game.html
+"${GODOT:-godot}" --headless --path . -s tools/build_extra_pack.gd -- build/web/extra.pck
 sizes=$(sed -n 's/.*"fileSizes":\({[^}]*}\).*/\1/p' build/web/game.html)
 sed "s|/\*FILE_SIZES\*/{}|$sizes|" web/index.html > build/web/index.html
 cp web/room.jpg web/logo.png build/web/

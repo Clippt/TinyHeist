@@ -13,6 +13,8 @@ var mesh := ""
 var noise := 1.0
 ## The giant in the clothes it wears here.
 var giant := "giant"
+## True when it sleeps lying in a bed. Everywhere else it sleeps sitting.
+var bed := false
 
 var hole := Vector2.ZERO
 ## Where the thieves start, in front of the mouse hole.
@@ -260,6 +262,7 @@ static func _bedroom() -> HeistMap:
 	map.mesh = "res://assets/heist/models/bedroom.res"
 	map.hole = Vector2(-6, 14)
 	map.starts = [Vector2(-7.2, 11.6), Vector2(-4.8, 11.6), Vector2(-7.4, 9.9), Vector2(-4.4, 9.9)]
+	map.bed = true
 	map.chair = Vector2(7.5, 7.7)
 	map.chair_front = Vector2(7.5, 3.7)
 	map.stops = [

@@ -10,6 +10,37 @@ signal done
 
 ## Kept, so the heist opens without loading again.
 static var _kept: Array[Resource] = []
+## What the next heist needs, loaded in the lobby: path to resource.
+static var _ready_for_heist := {}
+
+
+## Loads one more thing for the heist in this room with these thieves, so that the heist opens
+## quickly and the lobby never stops for long. Returns false when everything is ready.
+static func prepare_one(map: HeistMap, thieves: Array[int]) -> bool:
+	var paths := _paths(map, thieves)
+	for path: String in _ready_for_heist.keys():
+		if path not in paths:
+			_ready_for_heist.erase(path)
+	for path in paths:
+		if not _ready_for_heist.has(path):
+			_ready_for_heist[path] = load(path)
+			return true
+	return false
+
+
+static func _paths(map: HeistMap, thieves: Array[int]) -> Array[String]:
+	var models: Array[String] = [map.giant, "giant_clips", map.vase_model, map.board_model, "rope", "cage", "cage_top"]
+	models.append_array(map.kinds())
+	if map.bed:
+		models.append("blanket")
+	for thief in thieves:
+		models.append_array(["t%d" % thief, "t%d_clips" % thief])
+	var paths: Array[String] = [map.picture, map.mesh]
+	for model in models:
+		paths.append(HeistFigure.MODELS + model + ".res")
+	for face: String in HeistHud.FACES.values():
+		paths.append("res://assets/heist/%s_%s.webp" % [map.giant, face])
+	return paths
 
 
 func _ready() -> void:
@@ -30,7 +61,7 @@ func _ready() -> void:
 	(room.get_node("Sun") as Node3D).look_at_from_position(Vector3.ZERO, -Vector3(-0.3933, 0.7429, 0.5419))
 	var giant := HeistFigure.new()
 	giant.setup(HeistFloor.map.giant, "giant")
-	giant.play(giant._clips.clips.keys()[0])
+	giant.play("sleep")
 	giant.pose(0.0)
 	_kept.append(giant.mesh)
 	_kept.append(giant._clips)

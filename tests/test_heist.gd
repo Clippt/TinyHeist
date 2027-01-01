@@ -33,7 +33,7 @@ func _run() -> void:
 		_test_coin, _test_watch_needs_two, _test_phone, _test_drop_is_loud, _test_vase, _test_loose_boards, _test_giant_wakes_and_sleeps, _test_search, _test_peek,
 		_test_climbing, _test_table_loot, _test_jump_off, _test_caught_on_table,
 		_test_hunt_and_escape, _test_sees_who_is_in_front, _test_caught_and_freed, _test_too_late, _test_distract, _test_all_caught,
-		_test_push, _test_hold, _test_leaving, _test_other_rooms,
+		_test_push, _test_hold, _test_leaving, _test_bed, _test_other_rooms,
 		_test_solo, _test_solo_shakes_free, _test_time_up_and_result, _test_all_stolen, _test_pause, _test_controller_lost,
 	]:
 		await test.call()
@@ -598,6 +598,25 @@ func _test_hold() -> void:
 	_play(0.5)
 	_heist._catch(friend)
 	_check(thief.holding == null and friend.state == _thief.State.CAGED, "the giant takes them out of your arms")
+
+
+## In the bedroom the giant lies under its blanket, sits up to wake, and lies down again.
+func _test_bed() -> void:
+	HeistFloor.map = HeistMap.all().filter(func(map) -> bool: return map.bed)[0]
+	await _start([0, 1])
+	_put(0, HeistFloor.map.hole + Vector2(0, 0.5))
+	_put(1, HeistFloor.map.hole + Vector2(0, 1.5))
+	var giant = _heist.giant
+	_check(giant.figure.clip == "bed_sleep" and giant._blanket.visible, "the giant lies in its bed, under the blanket")
+	_check(giant.head().x > giant.position.x + 5.0, "with its head on the pillow")
+	_heist.make_noise(9.0, Vector2.ZERO)
+	_play(HeistRules.WAKE_TIME + 0.1)
+	_check(giant.state == _giant.State.LOOKING and giant.figure.clip == "bed_look" and not giant._blanket.visible, "it throws off the blanket and sits up")
+	_check(_wait_for(func() -> bool: return giant.state == _giant.State.LYING_DOWN, 50.0), "after the search it sits down on the bed")
+	_check(_wait_for(func() -> bool: return not giant.is_awake(), HeistRules.LIE_DOWN_TIME + 0.2), "and lies down to sleep")
+	_play(0.1)
+	_check(giant.figure.clip == "bed_sleep" and giant._blanket.visible, "under the blanket again")
+	HeistFloor.map = HeistMap.all()[0]
 
 
 ## Everything has to be in reach in every other room too.

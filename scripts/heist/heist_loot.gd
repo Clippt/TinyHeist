@@ -54,6 +54,7 @@ var _model := MeshInstance3D.new()
 func _ready() -> void:
 	carriers.resize(PLACES[kind].size())
 	_model.mesh = load(HeistFigure.MODELS + kind + ".res")
+	_model.lod_bias = HeistFigure.SMALL
 	_model.material_override = HeistFigure.make_material()
 	add_child(_model)
 	_height = _rest()

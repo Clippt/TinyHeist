@@ -84,6 +84,7 @@ var _mood := ""
 
 func _ready() -> void:
 	figure.setup("t%d" % thief)
+	figure.lod_bias = HeistFigure.SMALL
 	figure.dress(thief, place)
 	add_child(figure)
 	figure.play("idle")

@@ -12,11 +12,13 @@ signal gave_up
 signal fell_asleep
 signal let_go(thief: HeistThief)
 
-enum State { ASLEEP, WAKING, LOOKING, RISING, SEARCHING, HUNTING, GRABBING, GOING_BACK, SITTING_DOWN, LIFTING, CARRYING, PUTTING }
+enum State { ASLEEP, WAKING, LOOKING, RISING, SEARCHING, HUNTING, GRABBING, GOING_BACK, SITTING_DOWN, LYING_DOWN, LIFTING, CARRYING, PUTTING }
 
 ## The hand lands this far in front of the giant, and a little to its right.
 const HAND := Vector2(4.10, -0.38)
 const WALK_CYCLE := 4.54
+## The foot end of the bed, where the blanket starts, and how high it lies.
+const BLANKET := Vector3(1.72, 2.0, 0)
 ## The bone of its right hand, and the middle of the fist on it.
 const HAND_BONE := 9
 const FIST := Vector3(0.19, 0.0, -0.06)
@@ -55,13 +57,23 @@ var _path := PackedVector2Array()
 var _path_wait := 0.0
 var _switch_wait := 0.0
 
+## Over it while it sleeps in a bed.
+var _blanket: MeshInstance3D
+
 @onready var figure := HeistFigure.new()
 
 
 func _ready() -> void:
 	figure.setup(HeistFloor.map.giant, "giant")
 	add_child(figure)
-	figure.play("sleep")
+	if HeistFloor.map.bed:
+		_blanket = MeshInstance3D.new()
+		_blanket.mesh = load(HeistFigure.MODELS + "blanket.res")
+		_blanket.material_override = HeistFigure.make_material()
+		_blanket.top_level = true
+		_blanket.position = BLANKET
+		add_child(_blanket)
+	figure.play(_resting("sleep"))
 	_show_pose(0.0, 0.0)
 
 
@@ -201,6 +213,12 @@ func tick(delta: float, thieves: Array[HeistThief], room: HeistFloor, noise: flo
 			var down := clampf(_time / HeistRules.RISE_TIME, 0.0, 1.0)
 			at = HeistFloor.map.chair_front.lerp(HeistFloor.map.chair, smoothstep(0.05, 0.75, down))
 			if down >= 1.0:
+				if HeistFloor.map.bed:
+					_go(State.LYING_DOWN)
+				else:
+					_fall_asleep()
+		State.LYING_DOWN:
+			if _time >= HeistRules.LIE_DOWN_TIME:
 				_fall_asleep()
 		State.LIFTING:
 			if _time >= HeistRules.LIFT_TIME:
@@ -483,27 +501,31 @@ func _show_pose(delta: float, noise: float, walked := 0.0) -> void:
 	match state:
 		State.ASLEEP:
 			if noise >= HeistRules.NOISE_STIR:
-				figure.play("stir", 0.4)
+				figure.play(_resting("stir"), 0.4)
 				figure.phase += delta * 0.8
 			else:
-				figure.play("sleep", 0.8)
+				figure.play(_resting("sleep"), 0.8)
 				figure.phase += delta / 3.2
 		State.WAKING:
-			figure.play("wake", 0.15)
+			figure.play(_resting("wake"), 0.15)
 			figure.phase = _time / (HeistRules.WAKE_TIME * 0.9)
 			loops = false
 		State.LOOKING:
-			figure.play("look", 0.3)
+			figure.play(_resting("look"), 0.3)
 			# Its head turns as far as it looks.
 			figure.phase = 0.5 + (look + PI / 2) / HeistRules.LOOK_ANGLE * 0.5
 			loops = false
 		State.RISING:
-			figure.play("rise", 0.15)
+			figure.play(_resting("rise"), 0.15)
 			figure.phase = _time / HeistRules.RISE_TIME
 			loops = false
 		State.SITTING_DOWN:
-			figure.play("rise", 0.25)
+			figure.play(_resting("rise"), 0.25)
 			figure.phase = 1.0 - _time / HeistRules.RISE_TIME
+			loops = false
+		State.LYING_DOWN:
+			figure.play(_resting("lie"), 0.15)
+			figure.phase = _time / HeistRules.LIE_DOWN_TIME
 			loops = false
 		State.GRABBING:
 			figure.play("grab_table" if hand_up else "grab", 0.15)
@@ -536,3 +558,27 @@ func _show_pose(delta: float, noise: float, walked := 0.0) -> void:
 				figure.phase = 0.5 + 0.35 * sin(_stop_time / HeistRules.STOP_TIME * TAU if state == State.SEARCHING else _time * 2.2)
 				loops = false
 	figure.pose(delta, loops)
+	if _blanket:
+		_show_blanket()
+
+
+## The name of a movement for where it sleeps: a chair or a bed.
+func _resting(clip: String) -> String:
+	return "bed_" + clip if HeistFloor.map.bed else clip
+
+
+## It throws the blanket to the foot of the bed when it wakes, and pulls it up again to sleep.
+func _show_blanket() -> void:
+	var off := 0.0
+	match state:
+		State.ASLEEP: off = 0.0
+		State.WAKING: off = figure.phase
+		State.LYING_DOWN: off = 1.0 - figure.phase
+		_: off = 1.0
+	_blanket.visible = off < 0.2
+	_blanket.scale = Vector3(1.0 - 0.72 * smoothstep(0.0, 0.16, off), maxf(0.01, 1.0 - smoothstep(0.06, 0.2, off)), 1.0)
+
+
+## Where its head is, for signs over it.
+func head() -> Vector3:
+	return Vector3(14.6, 6.2, -7.6) if HeistFloor.map.bed and state == State.ASLEEP else position + Vector3(0, 9.2, 0)
