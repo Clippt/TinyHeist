@@ -122,56 +122,64 @@ cycle_lengths = PackedFloat32Array(79.33, 84.88, 73.77, 72.98)
 material = SubResource("walking")
 position = Vector2(860, 1034)
 texture = ExtResource("pip")
+scale = Vector2(1.33333, 1.33333)
 centered = false
-offset = Vector2(-100, -250)
+offset = Vector2(-75, -187.5)
 hframes = 9
 vframes = 8
 
 [node name="Shadow" type="Sprite2D" parent="Thieves/Pip"]
 show_behind_parent = true
-position = Vector2(4, 0)
+position = Vector2(3, 0)
+scale = Vector2(0.75, 0.75)
 texture = SubResource("shadow")
 
 [node name="Bolt" type="Sprite2D" parent="Thieves"]
 material = SubResource("walking")
 position = Vector2(1095, 1026)
 texture = ExtResource("bolt")
+scale = Vector2(1.33333, 1.33333)
 centered = false
-offset = Vector2(-100, -250)
+offset = Vector2(-75, -187.5)
 hframes = 9
 vframes = 8
 
 [node name="Shadow" type="Sprite2D" parent="Thieves/Bolt"]
 show_behind_parent = true
-position = Vector2(4, 0)
+position = Vector2(3, 0)
+scale = Vector2(0.75, 0.75)
 texture = SubResource("shadow")
 
 [node name="Mochi" type="Sprite2D" parent="Thieves"]
 material = SubResource("walking")
 position = Vector2(1330, 1018)
 texture = ExtResource("mochi")
+scale = Vector2(1.33333, 1.33333)
 centered = false
-offset = Vector2(-100, -250)
+offset = Vector2(-75, -187.5)
 hframes = 9
 vframes = 8
 
 [node name="Shadow" type="Sprite2D" parent="Thieves/Mochi"]
 show_behind_parent = true
-position = Vector2(4, 0)
+position = Vector2(3, 0)
+scale = Vector2(0.75, 0.75)
 texture = SubResource("shadow")
 
 [node name="Tad" type="Sprite2D" parent="Thieves"]
 material = SubResource("walking")
 position = Vector2(1565, 1010)
 texture = ExtResource("tad")
+scale = Vector2(1.33333, 1.33333)
 centered = false
-offset = Vector2(-100, -250)
+offset = Vector2(-75, -187.5)
 hframes = 9
 vframes = 8
 
 [node name="Shadow" type="Sprite2D" parent="Thieves/Tad"]
 show_behind_parent = true
-position = Vector2(4, 0)
+position = Vector2(3, 0)
+scale = Vector2(0.75, 0.75)
 texture = SubResource("shadow")
 
 [node name="Shade" type="TextureRect" parent="."]

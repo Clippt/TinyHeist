@@ -14,6 +14,7 @@ const CAMERA_TO := Vector3(0, 2.6, -2.6)
 const HINT_TIME := 14.0
 ## The last step of _draw_simpler().
 const SIMPLEST := 4
+const WEB_HEIGHTS: Array[float] = [720.0, 620.0, 540.0, 450.0, 450.0]
 
 var map := HeistFloor.map
 var room := HeistFloor.new()
@@ -79,6 +80,7 @@ func _ready() -> void:
 	InputDevice.changed.connect(_refresh_hints)
 	_refresh_hints()
 	_draw_simpler()
+	get_tree().root.size_changed.connect(_draw_simpler)
 	%Snore.play()
 	notice.say("%s! Sneak in, grab the loot and bring it back to the mouse hole" % map.title, 4.0)
 
@@ -97,8 +99,12 @@ func _furnish() -> void:
 
 func _exit_tree() -> void:
 	Players.playing = false
-	get_viewport().scaling_3d_scale = 1.0
-	get_viewport().msaa_3d = Viewport.MSAA_4X
+	get_tree().root.disable_3d = false
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.pictures = 60", true)
+	else:
+		get_viewport().scaling_3d_scale = 1.0
+		get_viewport().msaa_3d = Viewport.MSAA_4X
 
 
 ## Smooth movement matters more than sharp edges, so a slow PC gets a simpler picture.
@@ -118,16 +124,19 @@ func _keep_smooth() -> void:
 	_watched_frames = 0
 
 
+## In the browser the 3D picture is never taller than this. Names, buttons and words stay sharp.
+## Only its size changes: other changes would make the PC prepare everything again, and that
+## stops the game for a moment.
 func _draw_simpler() -> void:
 	var view := get_viewport()
 	var level := Settings.simpler
-	var web := OS.has_feature("web")
-	view.msaa_3d = Viewport.MSAA_DISABLED if level >= 3 or (web and level >= 1) else (Viewport.MSAA_2X if web or level >= 1 else Viewport.MSAA_4X)
+	if OS.has_feature("web"):
+		view.scaling_3d_scale = clampf(WEB_HEIGHTS[level] / maxi(1, get_tree().root.size.y), 0.3, WarmUp.WEB_SCALE)
+		# Too slow even so: an even, lower speed looks better and leaves the PC room to breathe.
+		JavaScriptBridge.eval("window.pictures = %d" % (30 if level == SIMPLEST else 60), true)
+		return
+	view.msaa_3d = Viewport.MSAA_DISABLED if level >= 3 else (Viewport.MSAA_2X if level >= 1 else Viewport.MSAA_4X)
 	view.scaling_3d_scale = [1.0, 1.0, 0.75, 0.6, 0.5][level]
-	# Softer edges cost a lot and hardly show.
-	RenderingServer.directional_soft_shadow_filter_set_quality(
-			RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW if web or level >= 1 else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
-	RenderingServer.directional_shadow_atlas_set_size(1024 if level >= 3 else (2048 if web or level >= 1 else 4096), true)
 
 
 func _input(event: InputEvent) -> void:

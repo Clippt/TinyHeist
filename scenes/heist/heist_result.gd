@@ -36,6 +36,11 @@ func open(heist: Heist, reason: Heist.End) -> void:
 	%Outcome.text = _outcome(reason)
 	%NextRoom.text = "Next: %s" % heist.map.next().title.to_lower()
 	_build_den()
+	# The room is covered now. Only the den is drawn, and only now it gets a picture to draw on.
+	get_tree().root.disable_3d = true
+	(%Den.get_parent() as SubViewportContainer).stretch = true
+	%Den.msaa_3d = Viewport.MSAA_2X if OS.has_feature("web") else Viewport.MSAA_4X
+	%Den.render_target_update_mode = SubViewport.UPDATE_WHEN_PARENT_VISIBLE
 	show()
 	set_process(true)
 	# Someone may still be holding the grab button.

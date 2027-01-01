@@ -5,6 +5,9 @@ extends SubViewport
 
 const HEIST := "res://scenes/heist/heist.tscn"
 const FRAMES := 3
+## The browser always draws the heist a little smaller than the window, because full size is drawn
+## in a different way that would have to be prepared as well.
+const WEB_SCALE := 0.99
 
 signal done
 
@@ -46,6 +49,8 @@ static func _paths(map: HeistMap, thieves: Array[int]) -> Array[String]:
 func _ready() -> void:
 	size = Vector2i(64, 36)
 	own_world_3d = true
+	if OS.has_feature("web"):
+		scaling_3d_scale = WEB_SCALE
 	render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	var scene: PackedScene = load(HEIST)
 	_kept.append(scene)
@@ -73,6 +78,12 @@ func _ready() -> void:
 		plate.material_override = HeistFigure.make_material(shader)
 		plate.position.y = 1.0
 		room.add_child(plate)
+	# The pictures in the lobby show only once someone joins.
+	var portrait := ColorRect.new()
+	portrait.material = ShaderMaterial.new()
+	portrait.material.shader = preload("res://shaders/portrait.gdshader")
+	portrait.size = Vector2(8, 8)
+	add_child(portrait)
 	for i in FRAMES:
 		await get_tree().process_frame
 	done.emit()

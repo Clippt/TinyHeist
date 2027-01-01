@@ -36,6 +36,8 @@ func _open_game() -> void:
 	# One picture first, so the window doesn't stay empty meanwhile.
 	await get_tree().process_frame
 	await get_tree().process_frame
+	if OS.has_feature("web"):
+		get_tree().root.scaling_3d_scale = WarmUp.WEB_SCALE
 	var warm_up := WarmUp.new()
 	add_child(warm_up)
 	await warm_up.done

@@ -27,7 +27,7 @@ uniform sampler3D grain : filter_linear, repeat_enable;
 
 float noise(vec3 p) {
 	vec3 i = floor(p), f = fract(p);
-	return texture(grain, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 32.0).r;
+	return textureLod(grain, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 32.0, 0.0).r;
 }
 
 void vertex() {

@@ -85,7 +85,7 @@ place = 0
 [node name="Portrait" type="Sprite2D" parent="Cards/Place1"]
 material = SubResource("portrait")
 position = Vector2(10, 10)
-scale = Vector2(1.0025, 1)
+scale = Vector2(1.33667, 1.33333)
 centered = false
 hframes = 8
 
@@ -110,7 +110,7 @@ place = 1
 [node name="Portrait" type="Sprite2D" parent="Cards/Place2"]
 material = SubResource("portrait")
 position = Vector2(10, 10)
-scale = Vector2(1.0025, 1)
+scale = Vector2(1.33667, 1.33333)
 centered = false
 hframes = 8
 
@@ -135,7 +135,7 @@ place = 2
 [node name="Portrait" type="Sprite2D" parent="Cards/Place3"]
 material = SubResource("portrait")
 position = Vector2(10, 10)
-scale = Vector2(1.0025, 1)
+scale = Vector2(1.33667, 1.33333)
 centered = false
 hframes = 8
 
@@ -160,7 +160,7 @@ place = 3
 [node name="Portrait" type="Sprite2D" parent="Cards/Place4"]
 material = SubResource("portrait")
 position = Vector2(10, 10)
-scale = Vector2(1.0025, 1)
+scale = Vector2(1.33667, 1.33333)
 centered = false
 hframes = 8
 

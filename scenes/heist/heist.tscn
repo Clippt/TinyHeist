@@ -336,16 +336,14 @@ anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
-stretch = true
 
 [node name="Den" type="SubViewport" parent="Result/View"]
 unique_name_in_owner = true
 own_world_3d = true
 transparent_bg = true
 handle_input_locally = false
-msaa_3d = 2
-size = Vector2i(1920, 1080)
-render_target_update_mode = 3
+size = Vector2i(2, 2)
+render_target_update_mode = 0
 
 [node name="DenCamera" type="Camera3D" parent="Result/View/Den"]
 unique_name_in_owner = true

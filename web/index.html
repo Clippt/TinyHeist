@@ -101,6 +101,42 @@ p { margin: 0; max-width: 46em; text-shadow: 0 2px 6px #0d1030; }
   }
 }
 </script>
+<script>
+// The game is drawn at most this big and stretched to the window. Bigger costs a lot of memory
+// and graphics power, and on a laptop it hardly looks better.
+{
+  const WIDTH = 1600;
+  const HEIGHT = 900;
+  const real = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
+  Object.defineProperty(window, 'devicePixelRatio', {
+    configurable: true,
+    get: () => Math.min(real.get.call(window), Math.max(WIDTH / innerWidth, HEIGHT / innerHeight)),
+  });
+}
+</script>
+<script>
+// Draws at most this many pictures a second, also on a fast screen. Otherwise the graphics chip
+// is always busy, and then the whole PC feels stuck.
+{
+  window.pictures = 60;
+  const draw = window.requestAnimationFrame.bind(window);
+  let due = 0;
+  let last = -1;
+  window.requestAnimationFrame = (next) => {
+    const look = (now) => {
+      // Everything that asks for the same picture gets it.
+      if (now !== last) {
+        if (now < due - 3) return draw(look);
+        const gap = 1000 / window.pictures;
+        due = Math.max(due + gap, now + gap / 2);
+        last = now;
+      }
+      next(now);
+    };
+    return draw(look);
+  };
+}
+</script>
 <script src="game.js"></script>
 <script>
 {
