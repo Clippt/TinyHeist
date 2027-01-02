@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tiny Heist</title>
+<meta name="claude:search" content="Playable browser prototype of Tiny Heist, a co-op party game where tiny thieves sneak past a sleeping giant. It has the home screen, a lobby for one to four players, and a map screen with five rooms to rob, from easy to expert (garden, living room, bedroom, bathroom and kitchen), each with three goals, and online rooms to play with friends in other homes: sneak, carry loot together and escape the giant. Played with a controller or keyboard. Colourful cartoon living room at night, made with Godot.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root { color-scheme: dark; --ink: #1b1f44; --cream: #fff6e0; --gold: #ffc93c; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: var(--cream); font: 700 18px/1.4 Fredoka, "Trebuchet MS", sans-serif; }
+canvas { position: absolute; inset: 0; display: block; outline: none; touch-action: none; }
+#cover { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding: 16px; text-align: center; background: linear-gradient(#0d1030b3, #0d1030b3), url(room.jpg) 60% center / cover var(--ink); }
+#cover[hidden] { display: none; }
+#cover img { width: min(420px, 60vw, 75vh); height: auto; }
+button { min-width: 260px; min-height: 64px; padding: 10px 36px; border: 5px solid #fff; border-radius: 40px; background: var(--gold); color: var(--ink); font: inherit; font-size: 26px; cursor: pointer; }
+button:disabled { background: var(--ink); border-color: #4a5190; color: var(--cream); cursor: default; }
+button:focus-visible { outline: 4px solid #57cc78; outline-offset: 4px; }
+#pad:not(:empty) { padding: 8px 22px; border-radius: 24px; background: var(--ink); }
+p { margin: 0; max-width: 46em; text-shadow: 0 2px 6px #0d1030; }
+#bar { width: 260px; height: 12px; border-radius: 6px; background: var(--ink); overflow: hidden; }
+#fill { width: 0; height: 100%; background: var(--gold); }
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0"></canvas>
+<div id="cover">
+  <img src="logo.png" alt="Tiny Heist" width="760" height="450">
+  <button id="start" disabled>Loading…</button>
+  <div id="bar"><div id="fill"></div></div>
+  <p id="pad" role="status"></p>
+  <p id="help">Controller: D-pad or stick to move, A to select, B to go back.<br>In the heist: push the stick to run, a little to sneak. Hold A to grab, tap A to push a friend.<br>Keyboard: W, A, S, D to run, Shift to sneak, hold Space to grab, Esc to pause.</p>
+</div>
+<script>
+// Controllers. A browser only shows a controller to a page after one of its buttons is pressed.
+// Runs before game.js, so the game hears about controllers from here and only once it has started.
+{
+  const pad = document.getElementById('pad');
+  const start = document.getElementById('start');
+  const read = navigator.getGamepads ? navigator.getGamepads.bind(navigator) : null;
+  const told = new Set();
+  let playing = false;
+  let armed = false;
+
+  const pads = () => [...read()].filter((one) => one && one.connected);
+  const name = (one) => one.id.replace(/\s*\(.*$/, '').trim() || 'Controller';
+  const tell = (one, connected) => {
+    const event = new Event(connected ? 'gamepadconnected' : 'gamepaddisconnected');
+    event.gamepad = one;
+    event.fromPage = true;
+    window.dispatchEvent(event);
+  };
+  for (const type of ['gamepadconnected', 'gamepaddisconnected']) {
+    window.addEventListener(type, (event) => {
+      if (!event.fromPage) event.stopImmediatePropagation();
+    }, true);
+  }
+
+  const look = () => {
+    let found;
+    try {
+      if (!read) throw new Error('no gamepad support');
+      found = pads();
+    } catch (error) {
+      pad.textContent = "This window doesn't let games use controllers. Use the keyboard here, or play the Windows version with a controller.";
+      return;
+    }
+    if (playing) {
+      const now = new Set(found.map((one) => one.index));
+      for (const one of found) if (!told.has(one.index)) { told.add(one.index); tell(one, true); }
+      for (const index of [...told]) if (!now.has(index)) { told.delete(index); tell({ index }, false); }
+    } else {
+      pad.textContent = found.length
+        ? 'Controller found: ' + found.map(name).join(', ')
+        : 'No controller found yet. Click here, then press any button on it.';
+      const pressed = found.some((one) => one.buttons.some((button) => button.pressed));
+      // Start when the button is let go, so the same press doesn't also choose Play.
+      if (pressed && !start.disabled) armed = true;
+      else if (!pressed && armed) start.click();
+    }
+    setTimeout(look, playing ? 250 : 50);
+  };
+  // Until the game shows, it must not react to buttons.
+  if (read) navigator.getGamepads = () => playing ? read() : [];
+  window.controllersGo = () => { playing = true; };
+  look();
+}
+</script>
+<script>
+// For every picture the game asks the graphics chip if SCISSOR_TEST is on, and then has to wait
+// until the chip has caught up. On a laptop that took half of the time, so answer it from here.
+{
+  const SCISSOR_TEST = 0x0C11;
+  const gl = window.WebGL2RenderingContext && WebGL2RenderingContext.prototype;
+  if (gl) {
+    const { enable, disable, getParameter } = gl;
+    const on = new WeakSet();
+    gl.enable = function (what) { if (what === SCISSOR_TEST) on.add(this); enable.call(this, what); };
+    gl.disable = function (what) { if (what === SCISSOR_TEST) on.delete(this); disable.call(this, what); };
+    gl.getParameter = function (what) { return what === SCISSOR_TEST ? on.has(this) : getParameter.call(this, what); };
+  }
+}
+</script>
+<script>
+// The game is drawn at most this big and stretched to the window. Bigger costs a lot of memory
+// and graphics power, and on a laptop it hardly looks better.
+{
+  const WIDTH = 1600;
+  const HEIGHT = 900;
+  const real = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
+  Object.defineProperty(window, 'devicePixelRatio', {
+    configurable: true,
+    get: () => Math.min(real.get.call(window), Math.max(WIDTH / innerWidth, HEIGHT / innerHeight)),
+  });
+}
+</script>
+<script>
+// Draws at most this many pictures a second, also on a fast screen. Otherwise the graphics chip
+// is always busy, and then the whole PC feels stuck.
+{
+  window.pictures = 60;
+  const draw = window.requestAnimationFrame.bind(window);
+  let due = 0;
+  let last = -1;
+  // A browser stops a page that is behind another tab. With friends in an online room the game
+  // has to go on, so then a clock of our own asks for the pictures.
+  window.online = false;
+  // What still waits for a picture, each with a number, so it never gets two.
+  const waiting = new Map();
+  let count = 0;
+  let clock = { postMessage() {} };
+  try {
+    clock = new Worker(URL.createObjectURL(new Blob(['onmessage = () => setTimeout(() => postMessage(0), 33)'])));
+  } catch (error) {
+    // Some pages don't allow it. The game then only rests behind another tab.
+    console.warn(error);
+  }
+  let ticking = false;
+  // The next picture is only asked for when this one is done, so a slow PC doesn't fall behind.
+  const tick = () => {
+    ticking = document.hidden;
+    if (!ticking) return;
+    if (window.online) {
+      const all = [...waiting.keys()];
+      waiting.clear();
+      for (const next of all) next(performance.now());
+    }
+    clock.postMessage(0);
+  };
+  clock.onmessage = tick;
+  document.addEventListener('visibilitychange', () => { if (!ticking) tick(); });
+  window.requestAnimationFrame = (next) => {
+    const number = ++count;
+    waiting.set(next, number);
+    const look = (now) => {
+      if (waiting.get(next) !== number) return;
+      // Everything that asks for the same picture gets it.
+      if (now !== last) {
+        if (now < due - 3) return draw(look);
+        const gap = 1000 / window.pictures;
+        due = Math.max(due + gap, now + gap / 2);
+        last = now;
+      }
+      waiting.delete(next);
+      next(now);
+    };
+    return draw(look);
+  };
+}
+</script>
+<script src="game.js"></script>
+<script>
+{
+  // Written by the Godot export: the sizes let the bar show real progress.
+  const FILE_SIZES = {"game.pck":6208796,"game.wasm":32012415};
+  const start = document.getElementById('start');
+  const cover = document.getElementById('cover');
+  const bar = document.getElementById('bar');
+  const help = document.getElementById('help');
+  const canvas = document.getElementById('canvas');
+
+  const fail = (error) => {
+    console.error(error);
+    cover.hidden = false;
+    bar.hidden = true;
+    start.disabled = true;
+    start.textContent = "Couldn't start";
+    help.textContent = String(error && error.message || error);
+  };
+
+  // Remember the game's sound, to switch it on with the click on Start.
+  const sounds = [];
+  window.AudioContext = class extends AudioContext {
+    constructor(...options) {
+      super(...options);
+      sounds.push(this);
+    }
+  };
+
+  const missing = Engine.getMissingFeatures({ threads: false });
+  if (missing.length) {
+    fail('This browser is missing: ' + missing.join(', '));
+  } else {
+    const engine = new Engine({
+      canvas,
+      executable: 'game',
+      mainPack: 'game.pck',
+      canvasResizePolicy: 2,
+      focusCanvas: false,
+      fileSizes: FILE_SIZES,
+      onProgress: (current, total) => {
+        if (total > 0) document.getElementById('fill').style.width = Math.min(100, current / total * 100) + '%';
+      },
+    });
+    // The game starts behind this cover. Browsers only allow sound after a click, so Start stays.
+    window.gameReady = () => {
+      addExtra();
+      bar.hidden = true;
+      start.disabled = false;
+      start.textContent = 'Start';
+      start.focus();
+      start.onclick = () => {
+        cover.hidden = true;
+        canvas.focus();
+        for (const sound of sounds) sound.resume();
+        window.controllersGo();
+      };
+    };
+    Promise.all([engine.init('game'), engine.preloadFile('game.pck', 'game.pck')]).then(() => {
+      start.textContent = 'Getting ready…';
+      // Let the page show that first: the next part keeps the browser busy.
+      return new Promise((next) => setTimeout(next, 50));
+    }).then(() => engine.start({ args: ['--main-pack', 'game.pck'] })).catch(fail);
+    // What only the lobby and the heist need comes while the home screen already shows.
+    // The game looks at extraReady to know that it can open the file.
+    const fetchExtra = () => fetch('extra.pck').then((answer) => {
+      if (!answer.ok) throw new Error('extra.pck: ' + answer.status);
+      return answer.arrayBuffer();
+    });
+    const addExtra = () => fetchExtra().then((file) => {
+      engine.copyToFS('/tmp/extra.pck', file);
+      window.extraReady = true;
+    }).catch((error) => {
+      console.warn(error);
+      setTimeout(addExtra, 2000);
+    });
+
+  }
+}
+</script>
+</body>
+</html>
