@@ -1,6 +1,13 @@
 class_name HeistInput
 ## Reads one player's stick and grab button, from a controller or from their half of the keyboard.
 
+## From this number on, a controller is in a friend's home. Online answers for those.
+const FRIENDS := 1000
+
+static var friend_stick: Callable
+static var friend_grab: Callable
+static var friend_buzz: Callable
+
 ## Which Shift keys are down. Each half of the keyboard has its own.
 static var _left_shift := false
 static var _right_shift := false
@@ -17,6 +24,8 @@ static func watch(event: InputEvent) -> void:
 
 ## Where the player wants to go. Length 1 is running. y goes up the screen.
 static func stick(device: int, alone_on_keyboard := false) -> Vector2:
+	if device >= FRIENDS:
+		return friend_stick.call(device)
 	if device >= 0:
 		var way := Vector2(Input.get_joy_axis(device, JOY_AXIS_LEFT_X), -Input.get_joy_axis(device, JOY_AXIS_LEFT_Y))
 		if way.length() < HeistRules.DEAD_ZONE:
@@ -37,6 +46,8 @@ static func stick(device: int, alone_on_keyboard := false) -> Vector2:
 
 
 static func grab(device: int, alone_on_keyboard := false) -> bool:
+	if device >= FRIENDS:
+		return friend_grab.call(device)
 	if device >= 0:
 		return Input.is_joy_button_pressed(device, JOY_BUTTON_A)
 	var space := Input.is_physical_key_pressed(KEY_SPACE)
@@ -47,7 +58,9 @@ static func grab(device: int, alone_on_keyboard := false) -> bool:
 
 
 static func buzz(device: int, weak: float, strong: float, seconds: float) -> void:
-	if device >= 0:
+	if device >= FRIENDS:
+		friend_buzz.call(device, weak, strong, seconds)
+	elif device >= 0:
 		Input.start_joy_vibration(device, weak, strong, seconds)
 
 

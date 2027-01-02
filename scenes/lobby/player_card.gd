@@ -149,6 +149,8 @@ func _draw_front() -> void:
 		var pill := Rect2(size.x / 2 - 120, 606, 240, 66)
 		Paint.pill(_front, pill, Color.WHITE)
 		Paint.text(_front, pill, "Ready!", 44, dark)
+	elif not Online.is_local(Players.device_at(place)):
+		Paint.text(_front, Rect2(0, 599, size.x, 80), "Choosing…", 42, on_card)
 	else:
 		_draw_button_line(639, _join_button(Players.device_at(place)), "Ready up", 42, 26, on_card)
 		_draw_arrow(-1, dark)
@@ -171,7 +173,7 @@ func _arrow_center(step: int) -> Vector2:
 
 
 func _gui_input(event: InputEvent) -> void:
-	if not _joined or _is_ready:
+	if not _joined or _is_ready or not Online.is_local(Players.device_at(place)):
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		for step: int in [-1, 1]:

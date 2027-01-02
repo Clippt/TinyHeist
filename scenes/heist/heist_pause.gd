@@ -13,6 +13,8 @@ func _ready() -> void:
 	_keep.pressed.connect(close)
 	%StartAgain.pressed.connect(_go.bind("res://scenes/heist/heist.tscn"))
 	%Quit.pressed.connect(_go.bind("res://scenes/home/home.tscn"))
+	if Online.is_on():
+		%Quit.text = "Close the room" if Online.is_host() else "Leave the room"
 	Players.changed.connect(_look_for_controller)
 	for button: Button in [_keep, %StartAgain, %Quit]:
 		button.focus_entered.connect(func() -> void: if visible: %MoveSound.play())
@@ -22,6 +24,24 @@ func _ready() -> void:
 func open(place: int) -> void:
 	if visible:
 		return
+	if Online.is_guest():
+		Online.wish("pause", place)
+		return
+	Online.set_paused(place)
+	_show(place)
+
+
+## Shows a guest what the host's computer does.
+func follow() -> void:
+	if Online.paused_by == Online.NOT_PAUSED:
+		if visible:
+			hide()
+			get_tree().paused = false
+	elif not visible and not owner.over:
+		_show(Online.paused_by)
+
+
+func _show(place: int) -> void:
 	get_tree().paused = true
 	_show_who("by P%d" % (place + 1) if place >= 0 else "", place)
 	%PauseGoals.heist = owner
@@ -32,6 +52,8 @@ func open(place: int) -> void:
 
 func wait_for_controller(place: int) -> void:
 	open(place)
+	if Online.is_guest():
+		return
 	_missing = place
 	_show_who("P%d's controller is off. Turn it on or connect another." % (place + 1), place)
 
@@ -41,6 +63,10 @@ func close() -> void:
 		return
 	if _missing != -1 and Players.device_at(_missing) == Players.NOBODY:
 		return
+	if Online.is_guest():
+		Online.wish("resume")
+		return
+	Online.set_paused(Online.NOT_PAUSED)
 	_missing = -1
 	hide()
 	get_tree().paused = false

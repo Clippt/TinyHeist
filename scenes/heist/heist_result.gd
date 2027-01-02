@@ -194,7 +194,7 @@ func _draw_icon(kind: String, center: Vector2) -> void:
 
 func _go_to_next_room() -> void:
 	if not SceneChanger.busy:
-		HeistFloor.map = _heist.map.next()
+		Online.choose_map(_heist.map.next())
 		_go("res://scenes/heist/heist.tscn")
 
 

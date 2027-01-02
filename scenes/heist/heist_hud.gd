@@ -101,8 +101,11 @@ func _show_everything() -> void:
 			_show_worth(loot, i)
 	_show_giant_signs()
 	for thief in heist.thieves:
+		if thief.gone:
+			continue
 		_show_name(thief)
-		_show_help(thief)
+		if heist.is_mine(thief):
+			_show_help(thief)
 	_show_climb()
 	_show_cage()
 	_show_pops()
@@ -127,7 +130,7 @@ func _draw_rings() -> void:
 func _show_hole_sign() -> void:
 	var over := on_screen(HeistFloor.spot(HeistFloor.map.hole, 3.5))
 	if heist.can_leave():
-		_show_hold("leave", over - Vector2(-40, 40), heist.leaving, "Hold to leave", heist.thieves[0].device)
+		_show_hold("leave", over - Vector2(-40, 40), heist.leaving, "Hold to leave", heist.shown_device())
 		return
 	if not heist.thieves.any(func(thief: HeistThief) -> bool: return thief.loot != null and thief.loot.is_lifted()):
 		return
@@ -180,7 +183,7 @@ func _show_worth(loot: HeistLoot, index: int) -> void:
 func _show_climb() -> void:
 	for thief in heist.thieves:
 		var rope := heist.rope_for(thief)
-		if rope != -1:
+		if rope != -1 and heist.is_mine(thief):
 			_show_hold("climb%d" % thief.place, on_screen(HeistFloor.spot(HeistFloor.map.ropes[rope], 0.0)) + Vector2(0, 74), 0.0, "Climb", thief.device)
 
 
@@ -254,7 +257,8 @@ func _paint_cage_time(canvas: CanvasItem, seconds: int, part: float, hurry: bool
 func _show_hold(id: String, center: Vector2, done: float, words: String, device: int, shake := false) -> void:
 	# Never behind the message at the top.
 	center.y = maxf(center.y, 302)
-	var button := "Arrows" if shake else button_for(device)
+	# Everyone sees their own button.
+	var button := "Arrows" if shake else button_for(device if device != Players.NOBODY and Online.is_local(device) else heist.shown_device())
 	var part := _part(Layer.HELP, id)
 	var key := [button, words, ceili(done * 60)]
 	if not part.has_meta("words") or part.get_meta("words") != button + words:

@@ -33,6 +33,7 @@ func _ready() -> void:
 	%Back.pressed.connect(_go_back)
 	InputDevice.changed.connect(_refresh)
 	Players.changed.connect(_on_players_changed)
+	Online.changed.connect(_on_room_changed)
 	_refresh()
 	_show_choice()
 	_play.grab_focus()
@@ -121,7 +122,7 @@ func _on_card_clicked(map: HeistMap) -> void:
 
 
 func _choose(map: HeistMap) -> void:
-	HeistFloor.map = map
+	Online.choose_map(map)
 	_prepare_wait = PREPARE_WAIT
 	%MoveSound.play()
 	_show_choice()
@@ -147,8 +148,14 @@ func _go_back() -> void:
 
 ## Without anyone left to play, the lobby is the place to join again.
 func _on_players_changed() -> void:
-	if Players.count() == 0:
+	if Players.count() == 0 and not Online.is_guest():
 		_go_back()
+
+
+## A friend chose another map.
+func _on_room_changed() -> void:
+	_prepare_wait = PREPARE_WAIT
+	_show_choice()
 
 
 func _refresh() -> void:

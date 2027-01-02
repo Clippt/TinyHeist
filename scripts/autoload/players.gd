@@ -7,6 +7,8 @@ extends Node
 signal changed
 ## During a heist: this player's controller switched off.
 signal controller_lost(place: int)
+## During a heist: this player's computer left the room.
+signal friend_left(place: int)
 
 const PLACES := 4
 
@@ -21,6 +23,9 @@ var playing := false:
 	set(value):
 		playing = value
 		_waiting.clear()
+
+## Set while a friend's computer is the host: everything changed here is asked there first.
+var ask_host: Callable
 
 var _devices := PackedInt32Array([NOBODY, NOBODY, NOBODY, NOBODY])
 ## The thief of each player, as an index into Thieves.
@@ -69,6 +74,10 @@ func join(device: int) -> int:
 	var place := _devices.find(NOBODY)
 	if place == -1 or place_of(device) != -1:
 		return -1
+	if ask_host.is_valid():
+		# The host decides, and tells when it is so.
+		ask_host.call("join", device, 0)
+		return place
 	_thieves[place] = _unused_thief(place)
 	_devices[place] = device
 	changed.emit()
@@ -76,18 +85,27 @@ func join(device: int) -> int:
 
 
 func leave(place: int) -> void:
+	if ask_host.is_valid():
+		ask_host.call("leave", place, 0)
+		return
 	_devices[place] = NOBODY
 	_ready_places[place] = 0
 	changed.emit()
 
 
 func set_ready(place: int, ready_now: bool) -> void:
+	if ask_host.is_valid():
+		ask_host.call("ready", place, int(ready_now))
+		return
 	_ready_places[place] = int(ready_now)
 	changed.emit()
 
 
 ## Switches to the next thief, or the previous one when [param step] is -1.
 func change_thief(place: int, step: int) -> void:
+	if ask_host.is_valid():
+		ask_host.call("thief", place, step)
+		return
 	_thieves[place] = posmod(_thieves[place] + step, Thieves.NAMES.size())
 	changed.emit()
 
@@ -102,7 +120,30 @@ func _unused_thief(place: int) -> int:
 	return place
 
 
+## What the host says about who plays. Returns true when that is new.
+func take(devices: PackedInt32Array, thieves: PackedInt32Array, ready_places: PackedByteArray) -> bool:
+	if devices.size() != PLACES or thieves.size() != PLACES or ready_places.size() != PLACES \
+			or (devices == _devices and thieves == _thieves and ready_places == _ready_places):
+		return false
+	_devices = devices
+	_thieves = thieves
+	_ready_places = ready_places
+	changed.emit()
+	return true
+
+
+## A friend's computer left the room.
+func give_up(place: int) -> void:
+	_devices[place] = NOBODY
+	_ready_places[place] = 0
+	changed.emit()
+	if playing:
+		friend_left.emit(place)
+
+
 func clear_ready() -> void:
+	if ask_host.is_valid():
+		return
 	_ready_places.fill(0)
 	changed.emit()
 
@@ -115,6 +156,9 @@ func clear() -> void:
 
 func _on_joy_connection_changed(device: int, connected: bool) -> void:
 	var place := place_of(device)
+	if ask_host.is_valid() and playing:
+		# The thief waits until the controller is back.
+		return
 	if not connected and place != -1:
 		if playing:
 			_waiting.append(place)

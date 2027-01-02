@@ -48,11 +48,14 @@ func _run() -> void:
 func _test_controller_moves_through_menu() -> void:
 	_check(_focused() == "Play", "Play is selected first")
 	await _pad(JOY_BUTTON_DPAD_DOWN)
-	_check(_focused() == "Settings", "D-pad down selects Settings")
+	_check(_focused() == "Online", "D-pad down selects Play online")
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	_check(_focused() == "Settings", "and then Settings")
 	_check(_input_device.kind == _input_device.Kind.CONTROLLER, "controller use is noticed")
 	await _stick(1.0)
 	_check(_focused() == "Quit", "left stick down selects Quit")
 	await _stick(-1.0)
+	await _pad(JOY_BUTTON_DPAD_UP)
 	await _pad(JOY_BUTTON_DPAD_UP)
 	_check(_focused() == "Play", "moving up returns to Play")
 
@@ -63,6 +66,7 @@ func _test_play_and_quit() -> void:
 	_home.quit_requested.connect(func() -> void: seen.append("quit"))
 	await _pad(JOY_BUTTON_A)
 	_check(seen == ["play"], "A on Play asks to play")
+	await _pad(JOY_BUTTON_DPAD_DOWN)
 	await _pad(JOY_BUTTON_DPAD_DOWN)
 	await _pad(JOY_BUTTON_DPAD_DOWN)
 	await _pad(JOY_BUTTON_A)
@@ -153,8 +157,10 @@ func _test_settings_are_saved() -> void:
 
 func _test_keyboard() -> void:
 	await _key(KEY_UP)
+	await _key(KEY_UP)
 	_check(_focused() == "Play", "arrow keys move the selection")
 	_check(_input_device.kind == _input_device.Kind.KEYBOARD, "keyboard use is noticed")
+	await _key(KEY_DOWN)
 	await _key(KEY_DOWN)
 	await _key(KEY_SPACE)
 	_check(_home.get_node("%SettingsPanel").visible, "Space selects")

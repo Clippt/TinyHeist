@@ -42,6 +42,8 @@ var hand_up := false
 var stops: Array[Array] = []
 ## True while it stands bent, looking under the table.
 var bent := false
+## Whether the movement it shows goes round. Guests need to know.
+var pose_loops := true
 
 var _time := 0.0
 var _last_seen := Vector2.ZERO
@@ -557,6 +559,18 @@ func _show_pose(delta: float, noise: float, walked := 0.0) -> void:
 				figure.play("stand_look", 0.25)
 				figure.phase = 0.5 + 0.35 * sin(_stop_time / HeistRules.STOP_TIME * TAU if state == State.SEARCHING else _time * 2.2)
 				loops = false
+	pose_loops = loops
+	figure.pose(delta, loops)
+	if _blanket:
+		_show_blanket()
+
+
+## The same pose as on the host's computer.
+func show_picture(clip: String, phase: float, loops: bool, delta: float) -> void:
+	position = HeistFloor.spot(at)
+	rotation.y = facing
+	figure.play(clip, 0.2)
+	figure.phase = phase
 	figure.pose(delta, loops)
 	if _blanket:
 		_show_blanket()
