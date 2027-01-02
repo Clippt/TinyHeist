@@ -33,7 +33,10 @@ var woken := false
 var caught := false
 ## How long the way out has been held, from 0 to 1.
 var leaving := 0.0
+## Only when the heist runs on a friend's computer.
+var follower: HeistFollower
 
+var _started := false
 var _quiet_for := 0.0
 var _bump_wait := 0.0
 var _step_wait := {}
@@ -73,9 +76,9 @@ func _ready() -> void:
 	giant.spotted.connect(_on_giant_spotted)
 	giant.hand_down.connect(_on_hand_down)
 	giant.stepped.connect(_on_giant_stepped)
-	giant.gave_up.connect(func() -> void: notice.say("It gives up and goes back to sleep", 2.0))
-	giant.got_up.connect(func() -> void: notice.say("It gets up to search the room. Keep out of its sight!", 2.4))
-	giant.peeked.connect(func() -> void: notice.say("It looks under the table!", 1.8))
+	giant.gave_up.connect(func() -> void: _say("It gives up and goes back to sleep", 2.0))
+	giant.got_up.connect(func() -> void: _say("It gets up to search the room. Keep out of its sight!", 2.4))
+	giant.peeked.connect(func() -> void: _say("It looks under the table!", 1.8))
 	giant.fell_asleep.connect(_on_giant_fell_asleep)
 	giant.let_go.connect(_on_giant_let_go)
 	add_child(giant)
@@ -84,8 +87,36 @@ func _ready() -> void:
 	_refresh_hints()
 	_draw_simpler()
 	get_tree().root.size_changed.connect(_draw_simpler)
+	Players.friend_left.connect(_on_friend_left)
+	Online.changed.connect(_on_room_changed)
 	%Snore.play()
-	notice.say("%s! Sneak in, grab the loot and bring it back to the mouse hole" % map.title, 4.0)
+	if Online.is_guest():
+		follower = HeistFollower.new(self)
+		Online.follower = follower
+	if not Online.is_on():
+		start_here()
+	else:
+		# Who left while the screen changed.
+		for thief in thieves:
+			if thief.device == Players.NOBODY and not follower:
+				_on_friend_left(thief.place)
+
+
+## Everyone is in the room: now it begins.
+func start_here() -> void:
+	_started = true
+	var mine := thieves.filter(func(thief: HeistThief) -> bool: return is_mine(thief))
+	if mine.is_empty():
+		notice.say("You're watching this heist. Join the next one in the lobby", 4.0)
+	elif Online.is_on() and mine.size() == 1:
+		notice.say("You are P%d! Sneak in, grab the loot and bring it to the mouse hole" % (mine[0].place + 1), 4.0)
+	else:
+		notice.say("%s! Sneak in, grab the loot and bring it back to the mouse hole" % map.title, 4.0)
+
+
+## False for friends in other homes, and for who left.
+func is_mine(thief: HeistThief) -> bool:
+	return thief.device != Players.NOBODY and Online.is_local(thief.device)
 
 
 ## The picture of this room, and the shape of its furniture.
@@ -102,6 +133,8 @@ func _furnish() -> void:
 
 func _exit_tree() -> void:
 	Players.playing = false
+	if Online.follower == follower:
+		Online.follower = null
 	get_tree().root.disable_3d = false
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("window.pictures = 60", true)
@@ -114,7 +147,7 @@ func _exit_tree() -> void:
 func _keep_smooth() -> void:
 	var delta := get_process_delta_time()
 	# A single long frame is something loading, not a slow PC.
-	if Settings.simpler >= SIMPLEST or map.difficulty.round_time - time_left < 0.5 or delta > 0.25 or SceneChanger.busy:
+	if Settings.simpler >= SIMPLEST or map.difficulty.round_time - time_left < 0.5 or delta > 0.25 or SceneChanger.busy or Online.is_behind:
 		return
 	_watched_time += delta
 	_watched_frames += 1
@@ -154,15 +187,30 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+func pause(place: int) -> void:
+	_pause.open(place)
+
+
+func resume() -> void:
+	_pause.close()
+
+
 func _notification(what: int) -> void:
 	# In a browser or behind another window nobody can play, so wait.
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready() and not over and DisplayServer.get_name() != "headless":
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready() and not over and not Online.is_on() and DisplayServer.get_name() != "headless":
 		_pause.open(-1)
 
 
 func _process(delta: float) -> void:
 	delta = minf(delta, 0.05)
-	if not over:
+	if follower:
+		if not over:
+			Online.send_input()
+		follower.tick(delta)
+	elif not _started:
+		if Online.everyone_here(delta):
+			start_here()
+	elif not over:
 		for thief in thieves:
 			thief.read_input()
 		tick(delta)
@@ -174,6 +222,7 @@ func _process(delta: float) -> void:
 	_move_shards(delta)
 	_show_warnings(delta)
 	_keep_smooth()
+	Online.share(self, delta)
 
 
 ## Everything that happens in the round. Tests call this with their own sticks.
@@ -208,12 +257,13 @@ func tick(delta: float) -> void:
 
 func _add_players() -> void:
 	var keyboards := range(Players.PLACES).filter(func(place: int) -> bool: return Players.device_at(place) < Players.NOBODY).size()
-	for place in Players.PLACES:
-		if not Players.has_joined(place):
-			continue
+	var players: Array = Online.cast if Online.is_on() else range(Players.PLACES).filter(Players.has_joined).map(
+			func(place: int) -> Array: return [place, Players.thief_at(place)])
+	for player: Array in players:
+		var place: int = player[0]
 		var thief := HeistThief.new()
 		thief.place = place
-		thief.thief = Players.thief_at(place)
+		thief.thief = player[1]
 		thief.device = Players.device_at(place)
 		thief.alone_on_keyboard = keyboards == 1
 		thief.at = map.starts[thieves.size()]
@@ -229,17 +279,20 @@ func _rope_is_free(rope: int) -> bool:
 
 func _keyboard_place() -> int:
 	for thief in thieves:
-		if thief.device < 0:
+		if thief.device < 0 and is_mine(thief):
 			return thief.place
 	return -1
 
 
 ## The controller whose buttons to show when it could be anyone's.
 func shown_device() -> int:
-	for thief in thieves:
+	var mine := thieves.filter(is_mine)
+	for thief: HeistThief in mine:
 		if thief.device >= 0 and thief.state == HeistThief.State.FREE:
 			return thief.device
-	return thieves[0].device
+	if mine:
+		return mine[0].device
+	return InputDevice.last_controller if InputDevice.shows_controller() else Players.KEYBOARD_SPACE
 
 
 func _walk(thief: HeistThief, delta: float) -> void:
@@ -255,11 +308,11 @@ func _walk(thief: HeistThief, delta: float) -> void:
 		_step_wait[thief] = _step_wait.get(thief, 0.0) - delta
 		if _step_wait[thief] <= 0.0:
 			_step_wait[thief] = 0.24
-			hud.ring(thief.at, 40 + 34 * loud, thief.height)
+			_ring(thief.at, 40 + 34 * loud, thief.height)
 			_play(%StepSound, randf_range(0.9, 1.15))
 	if thief.landed:
 		make_noise(HeistRules.NOISE_JUMP, thief.at, thief)
-		hud.ring(thief.at, 150)
+		_ring(thief.at, 150)
 		_play(%DropSound, 1.35)
 	if thief.up or not thief.on_ground():
 		return
@@ -357,7 +410,7 @@ func _hold_on(thief: HeistThief, delta: float) -> void:
 		if thief.hold_time < HeistRules.TAP_TIME:
 			thief.push_friend()
 			make_noise(HeistRules.NOISE_PUSH, friend.at, friend)
-			hud.ring(friend.at, 90, friend.height)
+			_ring(friend.at, 90, friend.height)
 			_play(%BumpSound, 1.3)
 			HeistInput.buzz(friend.device, 0.4, 0.2, 0.15)
 		else:
@@ -391,7 +444,7 @@ func _let_go(thief: HeistThief) -> void:
 		make_noise(HeistRules.NOISE_DROP_COIN, thing.at, thief)
 	elif fell:
 		make_noise(HeistRules.NOISE_DROP, thing.at, thief)
-		hud.ring(thing.at, 190)
+		_ring(thing.at, 190)
 		_play(%DropSound)
 
 
@@ -414,8 +467,8 @@ func _steal(thing: HeistLoot) -> void:
 	score += worth
 	stolen[thing.kind] += 1
 	thing.go_through_hole()
-	hud.pop("+%d" % worth, HeistFloor.spot(HeistFloor.map.hole, 3.2), Palette.GOLD)
-	hud.pop_score()
+	_pop("+%d" % worth, HeistFloor.spot(HeistFloor.map.hole, 3.2), Palette.GOLD)
+	_pop_score()
 	_play(%LootSound, 1.0 if thing.is_big() else 1.25)
 	if loot.all(func(other: HeistLoot) -> bool: return other.stolen):
 		finish(End.ALL_STOLEN)
@@ -443,7 +496,7 @@ func _quiet_down(delta: float) -> void:
 func _bump(where: Vector2, maker: HeistThief = null) -> void:
 	_bump_wait = 0.7
 	make_noise(HeistRules.NOISE_BUMP, where, maker)
-	hud.ring(where, 110)
+	_ring(where, 110)
 	_play(%BumpSound, randf_range(0.9, 1.1))
 
 
@@ -452,27 +505,28 @@ func _step_on_board(thief: HeistThief) -> void:
 	var board := HeistFloor.board_at(thief.at) if thief.height < 0.1 else -1
 	if board != -1 and board != thief.board and thief.state == HeistThief.State.FREE:
 		make_noise(HeistRules.NOISE_BOARD, thief.at, thief)
-		hud.ring(thief.at, 130)
-		hud.pop(map.board_word, HeistFloor.spot(thief.at, 2.2), Palette.CREAM)
+		_ring(thief.at, 130)
+		_pop(map.board_word, HeistFloor.spot(thief.at, 2.2), Palette.CREAM)
 		_play(%CreakSound, randf_range(0.9, 1.15))
-		var tween := create_tween()
-		tween.tween_property(_boards[board], "rotation:z", 0.07 * signf(HeistFloor.map.boards[board].x - thief.at.x + 0.01), 0.07)
-		tween.tween_property(_boards[board], "rotation:z", 0.0, 0.25)
+		_tip_board(board, signf(HeistFloor.map.boards[board].x - thief.at.x + 0.01))
+		Online.tell(["board", board, signf(HeistFloor.map.boards[board].x - thief.at.x + 0.01)])
 	thief.board = board
+
+
+func _tip_board(board: int, side: float) -> void:
+	var tween := create_tween()
+	tween.tween_property(_boards[board], "rotation:z", 0.07 * side, 0.07)
+	tween.tween_property(_boards[board], "rotation:z", 0.0, 0.25)
 
 
 func break_vase() -> void:
 	room.has_vase = false
 	var where := Vector2(room.vase.x, room.vase.y)
-	_vase.hide()
-	_shake = 0.25
+	hide_vase()
+	_rock(0.25)
 	_play(%CrashSound)
-	hud.pop("CRASH!", HeistFloor.spot(where, 2.0), Palette.GOLD)
-	hud.ring(where, 320)
-	for i in 8:
-		var shard := _add_model("shard%d" % i, HeistFloor.spot(where, 0.8))
-		var way := Vector2.from_angle(i * TAU / 8 + 0.3) * (2.2 + 0.5 * (i % 3))
-		_shards.append({node = shard, speed = Vector3(way.x, 4.4 + i % 4, way.y), age = 0.0})
+	_pop("CRASH!", HeistFloor.spot(where, 2.0), Palette.GOLD)
+	_ring(where, 320)
 	# Loud, but on its own it only just doesn't wake a deep sleeper.
 	if giant.is_awake():
 		giant.hear(where)
@@ -481,6 +535,16 @@ func break_vase() -> void:
 		_quiet_for = 0.0
 		if noise >= 1.0:
 			giant.wake(where)
+
+
+## The pieces fly off.
+func hide_vase() -> void:
+	_vase.hide()
+	var where := Vector2(room.vase.x, room.vase.y)
+	for i in 8:
+		var shard := _add_model("shard%d" % i, HeistFloor.spot(where, 0.8))
+		var way := Vector2.from_angle(i * TAU / 8 + 0.3) * (2.2 + 0.5 * (i % 3))
+		_shards.append({node = shard, speed = Vector3(way.x, 4.4 + i % 4, way.y), age = 0.0})
 
 
 func _move_shards(delta: float) -> void:
@@ -506,7 +570,7 @@ func _on_giant_woke_up() -> void:
 	%Snore.stop()
 	_play(%WakeSound)
 	_buzz_all(0.4, 0.5, 0.5)
-	notice.say("The giant is waking up. Hide!", 2.2)
+	_say("The giant is waking up. Hide!", 2.2)
 	_refresh_hints()
 
 
@@ -517,13 +581,13 @@ func _on_giant_spotted(thief: HeistThief) -> void:
 
 
 func _on_giant_stepped() -> void:
-	_shake = maxf(_shake, 0.07)
+	_rock(0.07)
 	_play(%GiantStepSound, randf_range(0.92, 1.05))
 	_buzz_all(0.12, 0.0, 0.12)
 
 
 func _on_hand_down(where: Vector2) -> void:
-	_shake = 0.2
+	_rock(0.2)
 	_play(%SlamSound)
 	var caught: HeistThief
 	for thief in thieves:
@@ -554,27 +618,27 @@ func _catch(thief: HeistThief) -> void:
 	if not free and thieves.size() > 1:
 		finish(End.ALL_CAUGHT)
 	elif thieves.size() > 1:
-		notice.say("P%d is caught, and off to the cage!" % (thief.place + 1), 2.2)
+		_say("P%d is caught, and off to the cage!" % (thief.place + 1), 2.2)
 	else:
-		notice.say("Caught! It takes you to the cage", 2.2)
+		_say("Caught! It takes you to the cage", 2.2)
 
 
 func _on_giant_let_go(thief: HeistThief) -> void:
 	cage.put_in(thief)
 	_play(%GlassSound, 0.8)
-	hud.ring(cage.at, 170)
+	_ring(cage.at, 170)
 	if over:
 		return
 	if thieves.size() > 1:
-		notice.say("Free P%d from the cage within %d seconds!" % [thief.place + 1, int(map.difficulty.cage_time)], 3.0)
+		_say("Free P%d from the cage within %d seconds!" % [thief.place + 1, int(map.difficulty.cage_time)], 3.0)
 	else:
-		notice.say("Shake the cage open within %d seconds!" % int(map.difficulty.cage_time), 3.0)
+		_say("Shake the cage open within %d seconds!" % int(map.difficulty.cage_time), 3.0)
 
 
 func _on_cage_opened(prisoners: Array[HeistThief]) -> void:
 	_play(%GlassSound, 1.3)
 	_play(%PickSound, 0.8)
-	hud.pop("Free!", HeistFloor.spot(cage.at, 3.6), Palette.GOLD)
+	_pop("Free!", HeistFloor.spot(cage.at, 3.6), Palette.GOLD)
 	var way := (Vector2.ZERO - cage.at).angle()
 	for i in prisoners.size():
 		var to := cage.at + Vector2.from_angle(way + (i - (prisoners.size() - 1) / 2.0) * 0.6) * (HeistCage.SIZE + 1.0)
@@ -589,13 +653,74 @@ func _on_locked_for_good(thief: HeistThief) -> void:
 	if thieves.size() == 1:
 		finish(End.ALL_CAUGHT)
 	else:
-		notice.say("Too late! P%d stays locked up" % (thief.place + 1), 2.6)
+		_say("Too late! P%d stays locked up" % (thief.place + 1), 2.6)
 
 
 func _on_giant_fell_asleep() -> void:
 	noise = 0.0
 	_quiet_for = 0.0
 	%Snore.play()
+	_refresh_hints()
+
+
+# --- Friends in other homes
+
+## The thief of a friend who left disappears.
+func _on_friend_left(place: int) -> void:
+	if follower:
+		return
+	for thief in thieves:
+		if thief.place != place or thief.gone:
+			continue
+		if thief.loot:
+			_let_go(thief)
+		thief.let_friend_go()
+		if thief.held_by:
+			thief.held_by.let_friend_go()
+		thief.gone = true
+		thief.hide()
+		thief.device = Players.NOBODY
+		if thief == giant.captive:
+			giant.captive = null
+		thief.hunted = false
+		thief.rope = -1
+		thief.freeing = false
+		thief.stay_locked_up()
+		_say("P%d left the room" % (place + 1), 2.2)
+	if not over and not thieves.any(func(thief: HeistThief) -> bool: return thief.state == HeistThief.State.FREE):
+		finish(End.ALL_CAUGHT)
+
+
+func _on_room_changed() -> void:
+	if Online.is_guest():
+		_pause.follow()
+
+
+## Something that happened in the host's heist.
+func happen(event: Array) -> void:
+	match event[0]:
+		"play":
+			_sound(get_node("%" + str(event[1])), event[2])
+		"ring":
+			hud.ring(event[1], event[2], event[3])
+		"pop":
+			hud.pop(event[1], event[2], event[3])
+		"score":
+			hud.pop_score()
+		"say":
+			notice.say(event[1], event[2])
+		"rock":
+			_shake = maxf(_shake, event[1])
+		"board":
+			_tip_board(event[1], event[2])
+
+
+## A guest sees the giant wake up or fall asleep.
+func giant_changed() -> void:
+	if giant.is_awake():
+		%Snore.stop()
+	else:
+		%Snore.play()
 	_refresh_hints()
 
 
@@ -632,6 +757,7 @@ func finish(reason: End) -> void:
 		End.ALL_CAUGHT: "The giant caught everyone!" if thieves.size() > 1 else "Locked up!", End.ALL_STOLEN: "You stole everything!",
 	}[reason], 1.6)
 	finished.emit(reason)
+	Online.share_end(self, reason)
 	await get_tree().create_timer(1.7, false).timeout
 	%Result.open(self, reason)
 
@@ -645,8 +771,12 @@ func goals_done() -> Array[int]:
 	return done
 
 
+func shows_result() -> bool:
+	return %Result.visible
+
+
 func goal_reached(goal: int) -> void:
-	_play(%LootSound, 0.8)
+	_sound(%LootSound, 0.8)
 	notice.say("Enough loot! Leave, or take more" if goal == 0 else "Goal reached: %s" % map.goals[goal].words.to_lower(), 2.6)
 
 
@@ -689,6 +819,9 @@ func _add_model(model: String, at: Vector3) -> MeshInstance3D:
 
 
 func _refresh_hints() -> void:
+	if not thieves.any(is_mine):
+		_hints.hide()
+		return
 	_hints_left = HINT_TIME
 	var device := shown_device()
 	var grab := HeistHud.button_for(device)
@@ -698,7 +831,7 @@ func _refresh_hints() -> void:
 			_hints.hints += [[grab, "Hold at the cage to free a friend"]]
 	elif device >= 0:
 		_hints.hints = [["Stick", "Push a little to sneak, fully to run"], [grab, "Hold to grab, or climb a rope"]]
-	elif thieves[0].alone_on_keyboard:
+	elif Online.alone_on_keyboard():
 		_hints.hints = [["WASD", "Run"], ["Shift", "Sneak"], [grab, "Hold to grab, or climb a rope"], ["Esc", "Pause"]]
 	else:
 		_hints.hints = [["WASD", "P1"], ["Arrows", "P2"], ["Shift", "Sneak"], ["Space / Enter", "Grab, climb, push"]]
@@ -799,6 +932,38 @@ func _buzz_all(weak: float, strong: float, seconds: float) -> void:
 		HeistInput.buzz(thief.device, weak, strong, seconds)
 
 
+# --- What happens here, guests see and hear as well
+
 func _play(player: AudioStreamPlayer, pitch := 1.0) -> void:
+	_sound(player, pitch)
+	Online.tell(["play", str(player.name), pitch])
+
+
+func _sound(player: AudioStreamPlayer, pitch := 1.0) -> void:
 	player.pitch_scale = pitch
 	player.play()
+
+
+func _ring(where: Vector2, size: float, height := 0.0) -> void:
+	hud.ring(where, size, height)
+	Online.tell(["ring", where, size, height])
+
+
+func _pop(words: String, where: Vector3, color: Color) -> void:
+	hud.pop(words, where, color)
+	Online.tell(["pop", words, where, color])
+
+
+func _pop_score() -> void:
+	hud.pop_score()
+	Online.tell(["score"])
+
+
+func _say(words: String, seconds: float) -> void:
+	notice.say(words, seconds)
+	Online.tell(["say", words, seconds])
+
+
+func _rock(amount: float) -> void:
+	_shake = maxf(_shake, amount)
+	Online.tell(["rock", amount])

@@ -52,6 +52,22 @@ func _open_game() -> void:
 func go_to(path: String) -> void:
 	if busy:
 		return
+	if Online.is_on():
+		if path == Online.HOME:
+			Online.close()
+		elif Online.is_guest():
+			# The host opens it for everyone.
+			Online.wish_go(path)
+			return
+		else:
+			Online.on_go(path)
+	await open(path)
+
+
+## Goes there without asking anyone.
+func open(path: String) -> void:
+	if busy:
+		return
 	busy = true
 	# Ignore buttons until the new screen shows, so one press can't act twice.
 	get_tree().root.gui_disable_input = true

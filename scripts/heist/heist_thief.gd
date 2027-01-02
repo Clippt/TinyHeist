@@ -58,6 +58,8 @@ var rope := -1
 ## True in the air after jumping off the table.
 var jumping := false
 var landed := false
+## True when this player left the room during the heist.
+var gone := false
 
 var _climb_way := 1.0
 var _edge_time := 0.0

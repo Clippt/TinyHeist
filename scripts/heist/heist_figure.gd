@@ -88,6 +88,13 @@ func play(new_clip: String, blend_time := 0.15) -> void:
 	clip = new_clip
 
 
+## Every movement it knows, always in the same order.
+func clip_names() -> Array:
+	var names := _clips.clips.keys()
+	names.sort()
+	return names
+
+
 ## Shows the movement at its phase. Loops go round, others stop at the end.
 func pose(delta: float, loops := true) -> void:
 	var place: Vector2i = _clips.clips[clip]

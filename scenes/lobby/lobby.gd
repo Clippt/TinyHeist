@@ -11,6 +11,8 @@ const STICK_RELEASED := 0.3
 
 ## Controllers whose stick is still pushed sideways.
 var _pushed := {}
+## Until when a second press really leaves the online room.
+var _sure_until := 0
 
 @onready var _hints: HintBar = %Hints
 @onready var _notice: Notice = %Notice
@@ -65,6 +67,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_change_thief(_arrow_keys_player(), -1)
 			KEY_RIGHT:
 				_change_thief(_arrow_keys_player(), 1)
+			KEY_C:
+				%Badge.copy_link()
 			KEY_ESCAPE:
 				_back(_last_keyboard_player())
 
@@ -141,6 +145,11 @@ func _press_start(device: int) -> void:
 
 
 func _go_home() -> void:
+	# Leaving by accident would be a pity, above all for the friends in the room.
+	if (Online.is_host() and Online.friends() > 0 or Online.is_guest()) and Time.get_ticks_msec() > _sure_until:
+		_sure_until = Time.get_ticks_msec() + 4000
+		_notice.say("Again to close the room for everyone" if Online.is_host() else "Again to leave the room", 3.5)
+		return
 	left_for_home.emit()
 
 
@@ -155,6 +164,8 @@ func _refresh() -> void:
 		_hints.hints = [["Menu" if pad else select, "Choose a map"], [back, "Not ready"]]
 	elif pad:
 		_hints.hints = [[select, "Join / ready"], ["Arrows", "Change thief"], [back, "Leave"], ["Menu", "Go on when ready"]]
+	elif Online.is_on():
+		_hints.hints = [["Space", "Join / ready"], ["Arrows", "Change thief"], ["Esc", "Leave"]]
 	else:
 		_hints.hints = [["Space", "Player 1"], ["Enter", "Player 2"], ["Arrows", "Change thief"], ["Esc", "Leave"]]
 

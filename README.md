@@ -1,6 +1,6 @@
 # Tiny Heist
 
-A co-op party game for 1 to 4 players on one screen, with a controller each. Tiny thieves steal loot from a sleeping giant's house and slip out through a mouse hole.
+A co-op party game for 1 to 4 players, on one screen with a controller each or online from different homes. Tiny thieves steal loot from a sleeping giant's house and slip out through a mouse hole.
 
 Made with [Godot 4.8](https://godotengine.org/download) in GDScript.
 
@@ -8,10 +8,11 @@ Made with [Godot 4.8](https://godotengine.org/download) in GDScript.
 
 ## What works now
 
-- The home screen: Play, Settings and Quit. The giant breathes and sometimes stirs, and the thieves freeze when it does.
+- The home screen: Play, Play online, Settings and Quit. The giant breathes and sometimes stirs, and the thieves freeze when it does.
 - Settings: volume and full screen, remembered between games, and a controller guide that lights up the buttons you press.
 - The lobby: Play opens it. One to four players join, choose a thief, and get ready. Then they choose a map.
 - The map screen: five maps, from Easy to Expert, each with three goals. Every goal is worth a star, and the stars and the best score are remembered.
+- Online play: make a room, and friends join it with a five-letter code or a link.
 - Five rooms: the garden, the living room, the bedroom, the bathroom and the kitchen. The giant dresses for each room, and each room has its own loot. Sneak in, grab small and big loot, and bring them to the mouse hole in time. Climb the ropes to the table top for the treasure. Noise wakes the giant, who gets up, searches the room and hunts whoever it sees. Playing alone works too.
 
 ## Open it
@@ -61,6 +62,18 @@ There are seven thieves: Pip, Bolt, Mochi, Tad, Monty, Juno and Dot. Two players
 - Pushing moves a friend a few steps, out of the giant's reach or into it. Someone who is held can shake the stick to break away.
 - When everyone is in the mouse hole, hold the button there to leave early.
 
+## Play online
+
+1. On the website, one player chooses **Play online > Make a room**. The lobby then shows a code of five letters. Click it, or press C, to copy a link.
+2. Friends open the link, or choose **Play online > Join a room** and type the code.
+3. Everyone joins with their own controller or keyboard, as always. Several people can also play on one computer, with four players in total.
+
+The computer with the room runs the game, so it has to stay on and connected. Any player can change the map, pause and go on. When someone leaves during a heist, their thief drops everything and disappears. Who comes in during a heist watches it until the next one.
+
+Online play needs the website. In the Windows version, **Play online** opens it. The computers talk directly to each other (WebRTC). To find each other they first post short messages, locked with the code, on two free public servers (`broker.emqx.io` and `broker.hivemq.com`), and ask a Google or Cloudflare server how they can be reached. Some company, school and mobile networks don't allow such direct connections, and there is no server of our own to go around that.
+
+How it works: `scripts/autoload/online.gd` has the room and what guests may ask the host, `scripts/online/room_code.gd` and `room_post.gd` find each other, `online_link.gd` is the connection, and `heist_share.gd` and `heist_follower.gd` show the host's heist to guests. To try it on one computer, run an MQTT server with WebSockets and set `window.meetingServer` to its address before the game starts.
+
 ## Maps, difficulty and goals
 
 | Map | Difficulty | Time | Noise | Giant speed | Cage | Goals |
@@ -85,6 +98,7 @@ The room is a finished picture on simple 3D furniture, and the thieves, the gian
 - `scenes/heist/`: the heist, what is drawn over it, the pause menu and the result
 - `scripts/heist/`: the rules, the room, the thieves, the loot and the giant
 - `scenes/ui/`: the message that pops up at the top
+- `scripts/online/`: rooms, codes and sharing the heist with friends
 - `scripts/ui/`: buttons and rows shared by every menu
 - `scripts/autoload/`: settings, who is playing, screen changes and the "what did players use last" helper
 - `assets/`: pictures, sounds, the font and the menu theme
@@ -99,6 +113,7 @@ godot --headless --path . -s tests/test_home.gd
 godot --headless --path . -s tests/test_lobby.gd
 godot --headless --path . -s tests/test_maps.gd
 godot --headless --path . -s tests/test_heist.gd
+godot --headless --path . -s tests/test_online.gd
 ```
 
 ## Make a Windows version

@@ -14,6 +14,6 @@ func _ready() -> void:
 func _on_joy_connection_changed(controller: int, connected: bool) -> void:
 	if connected:
 		_notice.say("Controller %d connected" % (controller + 1), 2.0)
-	elif not Players.playing:
+	elif not Players.playing or Online.is_guest():
 		# During a heist the pause screen says so.
 		_notice.say("Controller %d disconnected" % (controller + 1), 2.0)

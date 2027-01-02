@@ -57,6 +57,10 @@ func open_lid(seconds: float) -> void:
 	_open_for = seconds
 
 
+func is_lid_open() -> bool:
+	return _open_for > 0.0
+
+
 func in_reach(from: Vector2) -> bool:
 	return from.distance_to(at) < SIZE + HeistRules.CAGE_REACH
 
