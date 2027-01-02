@@ -264,7 +264,7 @@ func _start_search() -> void:
 	for other: Array in others:
 		if stops.size() < HeistRules.SEARCH_STOPS:
 			stops.append(other)
-	_search_left = HeistRules.SEARCH_TIME
+	_search_left = HeistFloor.map.difficulty.search_time
 	_stop_time = -1.0
 	_go(State.SEARCHING)
 
@@ -300,10 +300,10 @@ func _search(delta: float, room: HeistFloor) -> float:
 	if _stop_time < 0.0:
 		# A noise is checked from a few steps away.
 		var near := 3.4 if place == focus else 0.15 if stops[0] == HeistFloor.map.peek else 0.6
-		var walked := _walk_to(place, HeistRules.SEARCH_SPEED, delta, room) if at.distance_to(place) > near else 0.0
+		var walked := _walk_to(place, HeistRules.SEARCH_SPEED * HeistFloor.map.difficulty.speed, delta, room) if at.distance_to(place) > near else 0.0
 		look = facing + 0.42 * sin(figure.phase * TAU)
 		# When it can't get any closer, it looks from there.
-		if walked > 0.1 * HeistRules.SEARCH_SPEED * delta:
+		if walked > 0.1 * HeistRules.SEARCH_SPEED * HeistFloor.map.difficulty.speed * delta:
 			return walked
 		_stop_time = 0.0
 		if stops[0] == HeistFloor.map.peek:
@@ -340,7 +340,7 @@ func _notice(delta: float, thieves: Array[HeistThief], room: HeistFloor) -> void
 		if _can_hunt(thief) and sees(thief, room):
 			_seen_for[thief] = _seen_for.get(thief, 0.0) + delta
 			var near := thief.at.distance_to(eyes()) < HeistRules.NEAR_SIGHT
-			if _seen_for[thief] >= (HeistRules.NOTICE_NEAR_TIME if near else HeistRules.NOTICE_TIME):
+			if _seen_for[thief] >= (HeistRules.NOTICE_NEAR_TIME if near else HeistRules.NOTICE_TIME) * HeistFloor.map.difficulty.notice:
 				_start_hunt(thief)
 				return
 		else:
@@ -348,7 +348,7 @@ func _notice(delta: float, thieves: Array[HeistThief], room: HeistFloor) -> void
 
 
 func _start_hunt(thief: HeistThief) -> void:
-	hunt_left = HeistRules.HUNT_TIME
+	hunt_left = HeistFloor.map.difficulty.hunt_time
 	_hunt(thief)
 	if state == State.LOOKING:
 		facing = -PI / 2
@@ -422,7 +422,7 @@ func _chase(delta: float, thieves: Array[HeistThief], room: HeistFloor) -> float
 		# Nobody here. Look left and right.
 		facing += sin(_time * 2.2) * 1.6 * delta
 		return 0.0
-	return _walk_to(_last_seen, HeistRules.HUNT_SPEED, delta, room)
+	return _walk_to(_last_seen, HeistRules.HUNT_SPEED * HeistFloor.map.difficulty.speed, delta, room)
 
 
 func _grab(delta: float, room: HeistFloor) -> void:

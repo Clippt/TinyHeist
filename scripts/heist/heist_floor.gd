@@ -3,8 +3,13 @@ extends RefCounted
 ## The room seen from above: where things stand, what hides you, and how to walk around it.
 ## x goes right and y goes away from the camera.
 
-## The room everyone is in. The lobby and the result screen change it before a heist starts.
-static var map := HeistMap.all()[0]
+## The room everyone is in. The map screen and the result screen change it before a heist starts.
+static var map: HeistMap:
+	get:
+		# Only asked for once the game runs, because the scripts load each other.
+		if map == null:
+			map = HeistMap.all()[0]
+		return map
 
 ## Half the width of the way through the mouse hole.
 const HOLE_WIDTH := 1.3

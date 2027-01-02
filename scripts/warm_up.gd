@@ -65,7 +65,8 @@ func _ready() -> void:
 	(room.get_node("Camera") as Camera3D).look_at_from_position(Heist.CAMERA_AT, Heist.CAMERA_TO)
 	(room.get_node("Sun") as Node3D).look_at_from_position(Vector3.ZERO, -Vector3(-0.3933, 0.7429, 0.5419))
 	var giant := HeistFigure.new()
-	giant.setup(HeistFloor.map.giant, "giant")
+	# In the browser only this one comes with the first file.
+	giant.setup("giant_lounge", "giant")
 	giant.play("sleep")
 	giant.pose(0.0)
 	_kept.append(giant.mesh)

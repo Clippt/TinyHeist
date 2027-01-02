@@ -3,7 +3,6 @@
 [ext_resource type="Script" path="res://scenes/lobby/lobby.gd" id="lobby"]
 [ext_resource type="Script" path="res://scenes/lobby/player_card.gd" id="card"]
 [ext_resource type="Script" path="res://scripts/ui/hint_bar.gd" id="hints"]
-[ext_resource type="Script" path="res://scripts/ui/room_card.gd" id="room_card"]
 [ext_resource type="PackedScene" path="res://scenes/ui/notice.tscn" id="notice"]
 [ext_resource type="Shader" path="res://shaders/portrait.gdshader" id="portrait"]
 [ext_resource type="Texture2D" path="res://assets/lobby/room.jpg" id="room"]
@@ -11,7 +10,6 @@
 [ext_resource type="AudioStream" path="res://assets/sounds/join.wav" id="join"]
 [ext_resource type="AudioStream" path="res://assets/sounds/ready.wav" id="ready"]
 [ext_resource type="AudioStream" path="res://assets/sounds/back.wav" id="back"]
-[ext_resource type="AudioStream" path="res://assets/sounds/count.wav" id="count"]
 [ext_resource type="AudioStream" path="res://assets/sounds/go.wav" id="go"]
 
 [sub_resource type="ShaderMaterial" id="portrait"]
@@ -58,15 +56,6 @@ offset_bottom = 144.0
 focus_mode = 0
 theme_override_font_sizes/font_size = 40
 text = "Back"
-
-[node name="RoomChoice" type="Control" parent="."]
-unique_name_in_owner = true
-layout_mode = 0
-offset_left = 1390.0
-offset_top = 34.0
-offset_right = 1838.0
-offset_bottom = 172.0
-script = ExtResource("room_card")
 
 [node name="Cards" type="Control" parent="."]
 unique_name_in_owner = true
@@ -198,10 +187,6 @@ stream = ExtResource("ready")
 [node name="BackSound" type="AudioStreamPlayer" parent="."]
 unique_name_in_owner = true
 stream = ExtResource("back")
-
-[node name="CountSound" type="AudioStreamPlayer" parent="."]
-unique_name_in_owner = true
-stream = ExtResource("count")
 
 [node name="GoSound" type="AudioStreamPlayer" parent="."]
 unique_name_in_owner = true

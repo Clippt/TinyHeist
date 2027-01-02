@@ -26,13 +26,15 @@ func _ready() -> void:
 	_panel.draw.connect(_draw_panel)
 	%Again.pressed.connect(_go.bind("res://scenes/heist/heist.tscn"))
 	%NextRoom.pressed.connect(_go_to_next_room)
-	%Lobby.pressed.connect(_go.bind("res://scenes/lobby/lobby.tscn"))
+	%Maps.pressed.connect(_go.bind("res://scenes/maps/map_screen.tscn"))
 
 
 func open(heist: Heist, reason: Heist.End) -> void:
 	_heist = heist
-	_happy = heist.score > 0 and reason != Heist.End.ALL_CAUGHT
-	%Title.text = heist.map.title + " done" if heist.score > 0 else "Nothing stolen"
+	# The first goal is what the heist is about. The others are extra.
+	_happy = heist.map.goals[0].state(heist) == HeistGoal.State.DONE
+	%Title.text = heist.map.title + " done" if _happy else "Not enough loot" if heist.score > 0 else "Nothing stolen"
+	%Goals.heist = heist
 	%Outcome.text = _outcome(reason)
 	%NextRoom.text = "Next: %s" % heist.map.next().title.to_lower()
 	_build_den()
@@ -47,7 +49,7 @@ func open(heist: Heist, reason: Heist.End) -> void:
 	%Menu.hide()
 	get_tree().create_timer(0.7).timeout.connect(func() -> void:
 		%Menu.show()
-		%Again.grab_focus())
+		(%NextRoom if _happy else %Again).grab_focus())
 	(%WinSound if _happy else %LoseSound).play()
 
 

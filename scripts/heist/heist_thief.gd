@@ -326,7 +326,7 @@ func hang(from: Vector3, giant_facing: float) -> void:
 
 func lock_up(where: Vector2) -> void:
 	state = State.CAGED
-	cage_left = HeistRules.CAGE_TIME
+	cage_left = HeistFloor.map.difficulty.cage_time
 	facing = -PI / 2
 	_cage_spot = where
 	_fall = 0.0

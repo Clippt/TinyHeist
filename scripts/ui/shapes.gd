@@ -1,5 +1,5 @@
 class_name Shapes
-## Gathers pills and circles with smooth edges and draws them all at once. The PC
+## Gathers pills, circles and stars with smooth edges and draws them all at once. The PC
 ## needs about as long for twenty of them as for a single one drawn by itself.
 
 const SOFT := 0.7
@@ -27,6 +27,22 @@ func pill(rect: Rect2, color: Color, radius := -1.0) -> Shapes:
 
 func circle(center: Vector2, radius: float, color: Color) -> Shapes:
 	return pill(Rect2(center - Vector2.ONE * radius, Vector2.ONE * radius * 2), color)
+
+
+## A star with five points.
+func star(center: Vector2, radius: float, color: Color) -> Shapes:
+	var first := _points.size()
+	_points.append(center)
+	_colors.append(color)
+	for i in 10:
+		var way := Vector2.from_angle(-PI / 2 + i * PI / 5)
+		var long := radius * (1.0 if i % 2 == 0 else 0.5)
+		_points.append_array([center + way * (long - SOFT), center + way * (long + SOFT)])
+		_colors.append_array([color, Color(color, 0.0)])
+		var here := first + 1 + i * 2
+		var next := first + 1 + (i + 1) % 10 * 2
+		_indices.append_array([first, here, next, here, next, here + 1, next, next + 1, here + 1])
+	return self
 
 
 func draw(canvas: CanvasItem) -> void:

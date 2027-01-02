@@ -19,21 +19,19 @@ func _run() -> void:
 	for connection in _lobby.left_for_home.get_connections():
 		_lobby.left_for_home.disconnect(connection.callable)
 	_lobby.left_for_home.connect(func() -> void: _seen.append("home"))
-	for connection in _lobby.heist_started.get_connections():
-		_lobby.heist_started.disconnect(connection.callable)
-	_lobby.heist_started.connect(func() -> void:
-		_seen.append("heist")
+	for connection in _lobby.everyone_ready.get_connections():
+		_lobby.everyone_ready.disconnect(connection.callable)
+	_lobby.everyone_ready.connect(func() -> void:
+		_seen.append("maps")
 		_players.clear_ready())
-	_lobby.count_time = 0.1
 
 	await _test_joining()
 	await _test_ready_and_start()
-	await _test_cancel_countdown()
 	await _test_leaving_keeps_places()
 	await _test_unplugged_controller()
 	await _test_four_players_and_a_fifth()
 	await _test_changing_thief()
-	await _test_changing_room()
+	await _test_coming_back()
 	await _test_keyboard_players()
 	await _test_back_goes_home()
 
@@ -60,39 +58,25 @@ func _test_joining() -> void:
 	await _pad(0, JOY_BUTTON_A)
 	_check(_players.device_at(1) == 0, "the second gets the second place")
 	await _pad(3, JOY_BUTTON_START)
-	_check(_players.count() == 2 and not _lobby.counting, "Menu from someone outside does nothing")
+	_check(_players.count() == 2 and _seen.is_empty(), "Menu from someone outside does nothing")
 
 
 func _test_ready_and_start() -> void:
 	await _pad(2, JOY_BUTTON_A)
 	_check(_players.is_ready_at(0), "A again means ready")
 	await _pad(2, JOY_BUTTON_START)
-	_check(not _lobby.counting, "no start until everyone is ready")
+	_check(_seen.is_empty(), "nothing opens until everyone is ready")
 	await _pad(0, JOY_BUTTON_A)
 	await _pad(0, JOY_BUTTON_START)
-	_check(_lobby.counting, "Menu starts the countdown")
-	await create_timer(0.6).timeout
-	_check(_seen == ["heist"], "the heist starts once after the countdown")
+	_check(_seen == ["maps"], "Menu opens the map screen")
 	_check(_players.count() == 2 and not _players.is_ready_at(0), "players stay joined afterwards")
 
 
-func _test_cancel_countdown() -> void:
-	_seen.clear()
-	_lobby.count_time = 0.5
-	await _pad(2, JOY_BUTTON_A)
-	await _pad(0, JOY_BUTTON_A)
-	await _pad(0, JOY_BUTTON_A)
-	_check(_lobby.counting, "A starts too when everyone is ready")
-	await _pad(3, JOY_BUTTON_B)
-	_check(_lobby.counting, "someone outside can't stop the countdown")
-	await _pad(2, JOY_BUTTON_B)
-	_check(not _lobby.counting and not _players.is_ready_at(0), "B stops the countdown")
-	await create_timer(1.7).timeout
-	_check(_seen.is_empty(), "a stopped countdown starts nothing")
-	_lobby.count_time = 0.1
-
-
 func _test_leaving_keeps_places() -> void:
+	_seen.clear()
+	for button: JoyButton in [JOY_BUTTON_A, JOY_BUTTON_B]:
+		await _pad(2, button)
+	_check(_players.has_joined(0) and not _players.is_ready_at(0), "B first undoes ready")
 	await _pad(2, JOY_BUTTON_B)
 	_check(not _players.has_joined(0) and _players.device_at(1) == 0, "others keep their place when someone leaves")
 	await _pad(1, JOY_BUTTON_A)
@@ -102,25 +86,18 @@ func _test_leaving_keeps_places() -> void:
 	await _pad(0, JOY_BUTTON_B)
 	_seen.clear()
 	await _pad(1, JOY_BUTTON_START)
-	_check(_lobby.counting, "one player alone can start")
-	await create_timer(0.6).timeout
-	_check(_seen == ["heist"], "the heist starts for one player")
+	_check(_seen == ["maps"], "one player alone can go on")
 	await _pad(1, JOY_BUTTON_START)
-	_check(not _lobby.counting, "one player alone has to be ready first")
+	_check(_seen.size() == 1, "one player alone has to be ready first")
 	await _pad(1, JOY_BUTTON_A)
 
 
 func _test_unplugged_controller() -> void:
 	await _pad(0, JOY_BUTTON_A)
 	await _pad(0, JOY_BUTTON_A)
-	_lobby.count_time = 0.5
-	await _pad(1, JOY_BUTTON_START)
-	_check(_lobby.counting, "countdown runs before unplugging")
 	Input.joy_connection_changed.emit(1, false)
 	await _frames(2)
 	_check(not _players.has_joined(0), "an unplugged controller leaves")
-	_check(not _lobby.counting, "unplugging stops the countdown, even if the others could go on")
-	_lobby.count_time = 0.1
 
 
 func _test_four_players_and_a_fifth() -> void:
@@ -189,15 +166,16 @@ func _stick(device: int, amount: float) -> void:
 	await _frames(2)
 
 
-func _test_changing_room() -> void:
-	var first: String = HeistFloor.map.title
-	await _pad(0, JOY_BUTTON_Y)
-	_check(first == "Living room" and HeistFloor.map.title == "Kitchen", "Y changes the room")
-	var titles := {first: true}
-	for i in HeistMap.all().size() - 1:
-		titles[HeistFloor.map.title] = true
-		await _pad(0, JOY_BUTTON_Y)
-	_check(titles.size() == 5 and HeistFloor.map.title == first, "through all five rooms and back again")
+func _test_coming_back() -> void:
+	_players.clear()
+	await _pad(0, JOY_BUTTON_A)
+	await _pad(1, JOY_BUTTON_A)
+	await _pad(0, JOY_BUTTON_A)
+	var again: Control = load("res://scenes/lobby/lobby.tscn").instantiate()
+	root.add_child(again)
+	_check(_players.count() == 2 and not _players.is_ready_at(0), "whoever comes back from the map screen still plays, but isn't ready")
+	_check(again.get_node("%Cards/Place1/Portrait").visible, "and shows at once")
+	again.free()
 
 
 func _test_keyboard_players() -> void:
@@ -213,8 +191,7 @@ func _test_keyboard_players() -> void:
 	await _key(KEY_ENTER)
 	await _key(KEY_SPACE)
 	await _key(KEY_SPACE)
-	await create_timer(0.6).timeout
-	_check(_seen == ["heist"], "two keyboard players can start")
+	_check(_seen == ["maps"], "two keyboard players can go on")
 
 
 func _test_back_goes_home() -> void:

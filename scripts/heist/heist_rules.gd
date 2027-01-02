@@ -1,5 +1,6 @@
 class_name HeistRules
 ## Every number that decides how a heist feels, in one place. Change them here after playing.
+## They fit a Normal room. HeistDifficulty makes the other rooms easier or harder.
 ## Distances are in thief steps on the floor: a thief is about 1.7 tall and the room about 30 wide.
 
 const ROUND_TIME := 180.0

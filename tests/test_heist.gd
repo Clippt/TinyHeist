@@ -3,6 +3,7 @@ extends SceneTree
 ## Run: godot --headless --path . -s tests/test_heist.gd
 
 const STEP := 1.0 / 60.0
+const TEST_PROGRESS := "user://progress_heist_test.cfg"
 const SCENE := "res://scenes/heist/heist.tscn"
 
 var _failures := 0
@@ -28,6 +29,8 @@ func _run() -> void:
 	_thief = load("res://scripts/heist/heist_thief.gd")
 	_input = load("res://scripts/heist/heist_input.gd")
 	_loot_script = load("res://scripts/heist/heist_loot.gd")
+	HeistProgress.path = TEST_PROGRESS
+	HeistFloor.map = HeistMap.named("living_room")
 	for test: Callable in [
 		_test_lobby_opens_heist, _test_controllers, _test_keyboard, _test_walking_and_noise, _test_furniture, _test_hiding,
 		_test_coin, _test_watch_needs_two, _test_phone, _test_drop_is_loud, _test_vase, _test_loose_boards, _test_giant_wakes_and_sleeps, _test_search, _test_peek,
@@ -37,6 +40,7 @@ func _run() -> void:
 		_test_solo, _test_solo_shakes_free, _test_time_up_and_result, _test_all_stolen, _test_pause, _test_controller_lost,
 	]:
 		await test.call()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_PROGRESS))
 	print("%d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -45,11 +49,13 @@ func _test_lobby_opens_heist() -> void:
 	change_scene_to_file("res://scenes/lobby/lobby.tscn")
 	await scene_changed
 	await process_frame
-	current_scene.count_time = 0.05
 	for button in [JOY_BUTTON_A, JOY_BUTTON_A, JOY_BUTTON_START]:
 		await _pad(0, button)
-	await create_timer(1.5).timeout
-	_check(_is_heist(), "the lobby opens the heist")
+	await create_timer(1.2).timeout
+	_check(current_scene.name == "Maps", "the lobby opens the map screen")
+	await _pad(0, JOY_BUTTON_A)
+	await create_timer(1.2).timeout
+	_check(_is_heist(), "and that opens the heist")
 	_check(current_scene.thieves.size() == 1, "with the players who joined")
 
 
@@ -616,7 +622,7 @@ func _test_bed() -> void:
 	_check(_wait_for(func() -> bool: return not giant.is_awake(), HeistRules.LIE_DOWN_TIME + 0.2), "and lies down to sleep")
 	_play(0.1)
 	_check(giant.figure.clip == "bed_sleep" and giant._blanket.visible, "under the blanket again")
-	HeistFloor.map = HeistMap.all()[0]
+	HeistFloor.map = HeistMap.named("living_room")
 
 
 ## Everything has to be in reach in every other room too.
@@ -628,11 +634,13 @@ func _test_other_rooms() -> void:
 		"Bedroom": [Vector2(-1, 0), Vector2(-5.6, 0.6), Vector2(-5.6, 7), Vector2(-6, 13)],
 		"Garden": [Vector2(-2.5, 0), Vector2(-0.5, 5), Vector2(0, 13)],
 	}
-	for i in range(1, HeistMap.all().size()):
-		HeistFloor.map = HeistMap.all()[i]
+	for map in HeistMap.all():
+		if map.id == "living_room":
+			continue
+		HeistFloor.map = map
 		print("  ", HeistFloor.map.title)
 		await _test_room(ways[HeistFloor.map.title])
-	HeistFloor.map = HeistMap.all()[0]
+	HeistFloor.map = HeistMap.named("living_room")
 
 
 func _test_room(way: Array) -> void:
@@ -702,7 +710,7 @@ func _test_room(way: Array) -> void:
 	thief.stick = Vector2(0, 1)
 	_play(1.0)
 	_check(not room.has_vase, "what breaks there breaks")
-	HeistFloor.map = HeistMap.all()[0]
+	HeistFloor.map = HeistMap.named("living_room")
 
 
 func _test_distract() -> void:
@@ -787,7 +795,7 @@ func _test_time_up_and_result() -> void:
 	var result = _heist.get_node("%Result")
 	_check(result.visible and _heist.get_node("%Outcome").text == "Time ran out", "the result shows")
 	_check(_heist.get_node("%Again").has_focus(), "with Play again selected")
-	_check(_heist.get_node("%NextRoom").text == "Next: kitchen", "and the next room below it")
+	_check(_heist.get_node("%NextRoom").text == "Next: bedroom", "and the next room below it")
 	await _pad(0, JOY_BUTTON_A)
 	await create_timer(1.2).timeout
 	_check(_is_heist() and current_scene != _heist and current_scene.score == 0, "Play again starts a new round")
@@ -795,8 +803,8 @@ func _test_time_up_and_result() -> void:
 	current_scene.get_node("%Result")._go_to_next_room.call_deferred()
 	current_scene.get_node("%Result")._heist = current_scene
 	await create_timer(1.2).timeout
-	_check(_is_heist() and current_scene.map.title == "Kitchen", "Next opens the kitchen")
-	HeistFloor.map = HeistMap.all()[0]
+	_check(_is_heist() and current_scene.map.id == "bedroom", "Next opens the bedroom")
+	HeistFloor.map = HeistMap.named("living_room")
 
 
 func _test_all_stolen() -> void:
